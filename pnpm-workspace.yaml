@@ -86,3 +86,7 @@ onlyBuiltDependencies:
   - '@carbon/icons'
   - esbuild
   - inferno
+
+# monaco-editor 0.58 将 ./* 通配映射到 ./esm/vs/*.js，导致样式深路径 min/vs/editor/editor.main.css 无法解析
+patchedDependencies:
+  monaco-editor@0.58.0: patches/monaco-editor@0.58.0.patch

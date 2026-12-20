@@ -15,9 +15,13 @@
     "@codemirror/view": "catalog:",
     "@orcheng/bpmn-js": "workspace:*",
     "@orcheng/bpmn-js-behaviors": "workspace:*",
+    "@orcheng/bpmn-js-element-templates": "workspace:*",
     "@orcheng/bpmn-js-properties-panel": "workspace:*",
     "@orcheng/bpmn-js-toolbar": "workspace:*",
     "@orcheng/bpm-i18n": "workspace:*",
+    "@orcheng/element-template-designer": "workspace:*",
+    "@orcheng/element-template-icon-renderer": "workspace:*",
+    "@orcheng/element-template-preview": "workspace:*",
     "@orcheng/orcheng-bpmn-moddle": "workspace:*",
     "@orcheng/linting": "workspace:*",
     "@orcheng/properties-panel": "workspace:*",
@@ -25,6 +29,7 @@
     "diagram-js": "^15.28.1",
     "diagram-js-grid": "catalog:",
     "diagram-js-minimap": "catalog:",
+    "monaco-editor": "catalog:",
     "vue": "^3.5.44"
   },
   "devDependencies": {

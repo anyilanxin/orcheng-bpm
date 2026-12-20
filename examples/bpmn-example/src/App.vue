@@ -47,6 +47,10 @@ import { SamplePluginModule } from './sample-plugin';
 import { CUSTOM_COLOR_PICKER_COLORS } from './color-palette';
 import { createInitialBpmn } from './bpmn-template';
 import XmlViewCard from './components/XmlViewCard.vue';
+import TemplateLab from './TemplateLab.vue';
+
+/** 连接器模版实验室（设计 / 预览两模式演示）开关 */
+const templateLabOpen = ref(false);
 
 const canvasHost = ref<HTMLDivElement>();
 const panelHost = ref<HTMLDivElement>();
@@ -295,7 +299,7 @@ async function exportBpmnFile(): Promise<void> {
 // ---------- 快捷键 ----------
 
 function onKeydown(event: KeyboardEvent): void {
-  if (!modeler || view.value === 'xml') {
+  if (templateLabOpen.value || !modeler || view.value === 'xml') {
     // XML 视图交给 textarea 原生编辑（原生撤销/全选等），画布快捷键全部挂起
     return;
   }
@@ -383,6 +387,12 @@ console.info(
         <div class="bar-app-actions">
           <button
             class="bar-icon-btn"
+            :class="{ active: templateLabOpen }"
+            title="连接器模版设计 / 预览示例"
+            @click="templateLabOpen = !templateLabOpen"
+          >模版</button>
+          <button
+            class="bar-icon-btn"
             :class="{ active: panelOpen }"
             :disabled="form !== 'edit'"
             title="属性面板"
@@ -415,6 +425,14 @@ console.info(
 
     <!-- 导入 BPMN 文件选择（隐藏，由工具栏触发） -->
     <input ref="fileInput" type="file" accept=".bpmn,.xml,text/xml,application/xml" hidden @change="onFileChange" />
+
+    <!-- 连接器模版实验室（@orcheng/element-template-designer / preview 演示） -->
+    <TemplateLab
+      v-if="templateLabOpen"
+      :dark="dark"
+      :locale="locale"
+      @close="templateLabOpen = false"
+    />
   </div>
 </template>
 

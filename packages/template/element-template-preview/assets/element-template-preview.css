@@ -1,0 +1,353 @@
+/*
+ * Copyright (c) 2026 anyilanxin zxh (anyilanxin@aliyun.com)
+ * SPDX-License-Identifier: MIT
+ */
+
+/* 内核画布、属性面板与模版分组的既有样式（宿主已引入时打包器自动去重） */
+@import '@orcheng/bpmn-js/styles';
+@import '@orcheng/properties-panel/assets/properties-panel.css';
+@import '@orcheng/bpmn-js-element-templates/dist/assets/element-templates.css';
+
+/* ===== 单卡片骨架：左侧只读 JSON + 右上角悬浮元素预览，右侧属性面板 ===== */
+/* 缺省变量用 :where() 降到零特异性：宿主在容器上映射 --etp-*（含主题翻转令牌）才能覆盖 */
+:where(.etp) {
+  /* 右栏宽度（默认 340px，与编辑模式一致）与悬浮预览尺寸，宿主可按版面覆盖 */
+  --etp-pane-props: 340px;
+  --etp-minimap-width: 220px;
+  --etp-minimap-height: 148px;
+
+  --etp-border: #e2e5ea;
+  --etp-title-bg: #f5f6f8;
+  --etp-title-color: #52606a;
+  --etp-panel-bg: #ffffff;
+  --etp-canvas-bg: #fbfcfe;
+  --etp-text: #24303f;
+}
+
+.etp {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--etp-pane-props);
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--etp-text);
+  font-size: 12px;
+  line-height: 1.5;
+  background: var(--etp-panel-bg);
+  border: 1px solid var(--etp-border);
+  border-radius: 8px;
+}
+
+/* ===== JSON 区（只读；长字符串如图标 base64 自动换行） ===== */
+.etp-json-wrap {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.etp-json {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ===== 悬浮元素预览（小地图形态：展开为卡片，折叠为右上角图标钮） ===== */
+.etp-minimap {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 30px;
+  height: 30px;
+  overflow: hidden;
+  background: var(--etp-canvas-bg);
+  border: 1px solid var(--etp-border);
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+  transition: width 0.18s ease, height 0.18s ease;
+}
+
+.etp-minimap--open {
+  width: var(--etp-minimap-width);
+  height: var(--etp-minimap-height);
+}
+
+.etp-minimap[hidden] {
+  display: none;
+}
+
+.etp-canvas {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.etp-minimap--open .etp-canvas {
+  opacity: 1;
+}
+
+.etp-canvas .djs-container {
+  background: var(--etp-canvas-bg);
+}
+
+/* 悬浮小地图只展示元素，不接收画布平移/缩放/拖拽，折叠钮独立可点 */
+.etp-canvas .djs-container {
+  pointer-events: none;
+}
+
+.etp-canvas svg:focus {
+  outline: none;
+}
+
+/* 预览元素无需呈现聚焦选中的蓝色外框（选中态仅用于驱动右侧属性面板） */
+.etp-canvas .djs-outline {
+  display: none;
+}
+
+.etp-minimap__toggle {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  color: var(--etp-title-color);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+}
+
+.etp-minimap:not(.etp-minimap--open) .etp-minimap__toggle {
+  top: 2px;
+  right: 2px;
+}
+
+.etp-minimap__toggle svg {
+  width: 14px;
+  height: 14px;
+}
+
+.etp-minimap__toggle:hover {
+  color: var(--etp-text);
+  background: var(--etp-title-bg);
+}
+
+.etp-notice {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  color: var(--etp-title-color);
+  text-align: center;
+  pointer-events: none;
+}
+
+.etp-notice[hidden] {
+  display: none;
+}
+
+.etp-notice__detail {
+  max-width: 100%;
+  max-height: 60%;
+  margin: 0;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--etp-text);
+  text-align: left;
+  white-space: pre-wrap;
+}
+
+/* ===== 统一轻量滚动条：预览区原生滚动与设计器 Monaco 一致的 8px 细圆角滑块、透明轨道 ===== */
+.etp {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(120, 130, 145, 0.35) transparent;
+}
+
+.etp ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.etp ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.etp ::-webkit-scrollbar-thumb {
+  background: rgba(120, 130, 145, 0.35);
+  border-radius: 4px;
+}
+
+.etp ::-webkit-scrollbar-thumb:hover {
+  background: rgba(120, 130, 145, 0.55);
+}
+
+/* ===== 属性面板：与左侧仅一条竖向分割线 ===== */
+.etp-props {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  border-left: 1px solid var(--etp-border);
+}
+
+/* 预览态隐藏「已应用模版」下拉入口：预览只呈现当前模版，切换模版会残留原模版属性 */
+.etp .bio-properties-panel-applied-template-button {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .etp-minimap,
+  .etp-canvas {
+    transition: none;
+  }
+}
+
+/* ===== 暗色主题 ===== */
+/* 同样零特异性：宿主映射了随主题翻转的令牌时以宿主为准，未映射时用这里的暗色缺省 */
+:where(.etp[data-theme='dark']) {
+  color-scheme: dark;
+  scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
+
+  --etp-border: rgba(255, 255, 255, 0.12);
+  --etp-title-bg: #1f242c;
+  --etp-title-color: #a9b4c2;
+  --etp-panel-bg: #1d2025;
+  --etp-canvas-bg: #1a1e25;
+  --etp-text: #d6dbe3;
+}
+
+.etp[data-theme='dark'] ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.etp[data-theme='dark'] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.38);
+}
+
+/* 画布：diagram-js 原语反相（选中框 / 命中区 / 弹层取色）与内核语义令牌 */
+.etp[data-theme='dark'] .djs-parent,
+.etp[data-theme='dark'] .bio-theme-parent {
+  --color-grey-225-10-15: hsl(225, 10%, 97%);
+  --color-grey-225-10-35: hsl(225, 10%, 95%);
+  --color-grey-225-10-55: hsl(228, 36%, 32%);
+  --color-grey-225-10-75: hsl(225, 10%, 85%);
+  --color-grey-225-10-80: hsl(225, 10%, 80%);
+  --color-grey-225-10-85: hsl(225, 10%, 75%);
+  --color-grey-225-10-90: hsl(225, 10%, 55%);
+  --color-grey-225-10-95: hsl(225, 10%, 35%);
+  --color-grey-225-10-97: hsl(225, 10%, 15%);
+  --color-blue-205-100-45: hsl(205, 100%, 45%);
+  --color-blue-205-100-45-opacity-30: hsla(205, 100%, 45%, 30%);
+  --color-blue-205-100-50: hsl(205, 100%, 50%);
+  --color-blue-205-100-50-opacity-15: hsla(205, 100%, 50%, 15%);
+  --color-blue-205-100-70: hsl(205, 100%, 75%);
+  --color-blue-205-100-95: #4e5969;
+  --color-green-150-86-44: hsl(150, 86%, 44%);
+  --color-red-360-100-40: hsl(360, 100%, 40%);
+  --color-red-360-100-45: hsl(360, 100%, 45%);
+  --color-red-360-100-92: hsl(360, 100%, 92%);
+  --color-red-360-100-97: hsl(360, 100%, 97%);
+  --color-white: hsl(0, 0%, 0%);
+  --color-black: hsl(0, 0%, 0%);
+  --color-black-opacity-10: hsla(0, 0%, 0%, 10%);
+  --popup-background-color: #232324;
+
+  --bio-surface-subtle: #22242a;
+  --bio-surface: #2a2d34;
+  --bio-surface-medium: #363a43;
+  --bio-surface-overlay: #232324;
+  --bio-border: rgba(255, 255, 255, 0.12);
+  --bio-text: hsl(225, 10%, 92%);
+  --bio-text-subtle: hsl(225, 10%, 72%);
+  --bio-text-subtlest: hsl(225, 10%, 58%);
+}
+
+/* 属性面板：原语反相后其派生量随之翻转；输入类派生量单独给出暗色取值 */
+.etp[data-theme='dark'] .bio-properties-panel {
+  --color-grey-225-10-15: hsl(225, 10%, 97%);
+  --color-grey-225-10-35: hsl(225, 10%, 55%);
+  --color-grey-225-10-55: hsl(225, 10%, 90%);
+  --color-grey-225-10-75: hsl(225, 10%, 85%);
+  --color-grey-225-10-80: hsl(225, 10%, 80%);
+  --color-grey-225-10-85: hsl(225, 10%, 75%);
+  --color-grey-225-10-90: hsl(225, 10%, 55%);
+  --color-grey-225-10-95: hsl(225, 10%, 15%);
+  --color-grey-225-10-97: hsl(225, 10%, 15%);
+  --feel-open-popup-color: hsl(225, 10%, 80%);
+  --color-blue-205-100-45: hsl(205, 100%, 45%);
+  --color-blue-205-100-45-opacity-30: hsla(205, 100%, 45%, 30%);
+  --color-blue-205-100-50: hsl(205, 100%, 50%);
+  --color-blue-205-100-50-opacity-15: hsla(205, 100%, 50%, 15%);
+  --color-blue-205-100-70: hsl(205, 100%, 75%);
+  --color-blue-205-100-95: rgba(255, 255, 255, 0.08);
+  --color-green-150-86-44: hsl(150, 86%, 44%);
+  --color-red-360-100-40: hsl(360, 100%, 40%);
+  --color-red-360-100-45: hsl(360, 100%, 45%);
+  --color-red-360-100-92: hsl(360, 100%, 92%);
+  --color-red-360-100-97: hsl(0, 24%, 20%);
+  --color-white: hsl(0, 2%, 12%);
+  --color-black: hsl(0, 0%, 0%);
+  --color-black-opacity-10: hsla(0, 0%, 0%, 10%);
+  --popup-background-color: #232324;
+
+  --bio-surface-subtle: #22242a;
+  --bio-surface: #2a2d34;
+  --bio-surface-medium: #363a43;
+  --bio-surface-overlay: #232324;
+  --bio-border: rgba(255, 255, 255, 0.12);
+  --bio-text: hsl(225, 10%, 92%);
+  --bio-text-subtle: hsl(225, 10%, 72%);
+  --bio-text-subtlest: hsl(225, 10%, 58%);
+
+  --input-background-color: #17171a;
+  --input-border-color: rgba(255, 255, 255, 0.12);
+  --input-focus-background-color: #2a2a2b;
+  --input-focus-border-color: #4c8dff;
+  --input-error-background-color: hsl(0, 24%, 16%);
+  --input-error-border-color: hsl(360, 100%, 55%);
+  --input-error-focus-border-color: hsl(360, 100%, 55%);
+  --input-disabled-color: rgba(255, 255, 255, 0.3);
+  --input-disabled-background-color: #17171a;
+  --input-disabled-border-color: #313132;
+}
+
+.etp[data-theme='dark'] .bio-properties-panel-input {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.etp[data-theme='dark'] .bio-properties-panel-input::placeholder {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+/* 原生 option 下拉项默认白底，显式设暗色 */
+.etp[data-theme='dark'] select.bio-properties-panel-input option {
+  background-color: #232324;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.etp[data-theme='dark'] .bio-properties-panel-input[type='checkbox']:checked,
+.etp[data-theme='dark'] .bio-properties-panel-input[type='radio']:checked {
+  accent-color: #4c8dff;
+}
+
+.etp[data-theme='dark'] .bio-properties-panel-feel-editor .cm-editor {
+  color: rgba(255, 255, 255, 0.9);
+}

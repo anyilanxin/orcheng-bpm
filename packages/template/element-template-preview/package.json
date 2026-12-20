@@ -1,0 +1,56 @@
+{
+  "name": "@orcheng/element-template-preview",
+  "version": "2026.12.3",
+  "description": "连接器模版预览：只读模版 JSON + BPMN 元素图形 + 属性面板三栏同屏，基于 @orcheng/bpmn-js Modeler 应用模版后切只读预览模式（内置模版包与内核之间的服务名/类型适配，宿主开箱即用）",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/element-template-preview.es.js",
+  "module": "./dist/element-template-preview.es.js",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./dist/element-template-preview.es.js"
+    },
+    "./styles": {
+      "types": "./styles.d.ts",
+      "default": "./assets/element-template-preview.css"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "assets",
+    "src/index.d.ts",
+    "styles.d.ts",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "vite build --config vite.lib.config.ts",
+    "clean": "rimraf dist",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "@orcheng/bpmn-js": ">=2026.12.3",
+    "@orcheng/bpmn-js-properties-panel": ">=2026.12.3",
+    "@orcheng/bpmn-js-element-templates": ">=2026.12.3",
+    "@orcheng/element-template-icon-renderer": ">=2026.12.3",
+    "@orcheng/bpm-i18n": ">=2026.12.3",
+    "@orcheng/properties-panel": ">=2026.12.3"
+  },
+  "devDependencies": {
+    "@orcheng/bpmn-js": "workspace:*",
+    "@orcheng/bpmn-js-properties-panel": "workspace:*",
+    "@orcheng/bpmn-js-element-templates": "workspace:*",
+    "@orcheng/element-template-icon-renderer": "workspace:*",
+    "@orcheng/bpm-i18n": "workspace:*",
+    "@orcheng/properties-panel": "workspace:*",
+    "rimraf": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
+}

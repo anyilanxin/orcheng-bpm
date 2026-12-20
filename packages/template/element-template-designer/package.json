@@ -1,0 +1,62 @@
+{
+  "name": "@orcheng/element-template-designer",
+  "version": "2026.12.3",
+  "description": "连接器模版设计器：单卡片布局——Monaco JSON 编辑（Schema 校验/补全/粘贴图标）+ 右上角悬浮可折叠元素实时预览 + 右侧常驻属性面板，基于 @orcheng/element-template-editor 与 @orcheng/bpmn-js",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/element-template-designer.es.js",
+  "module": "./dist/element-template-designer.es.js",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./dist/element-template-designer.es.js"
+    },
+    "./styles": {
+      "types": "./styles.d.ts",
+      "default": "./assets/element-template-designer.css"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "assets",
+    "src/index.d.ts",
+    "styles.d.ts",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "vite build --config vite.lib.config.ts",
+    "clean": "rimraf dist",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@orcheng/element-template-editor": "workspace:^"
+  },
+  "peerDependencies": {
+    "@orcheng/bpmn-js": ">=2026.12.3",
+    "@orcheng/bpmn-js-properties-panel": ">=2026.12.3",
+    "@orcheng/bpmn-js-element-templates": ">=2026.12.3",
+    "@orcheng/element-template-icon-renderer": ">=2026.12.3",
+    "@orcheng/bpm-i18n": ">=2026.12.3",
+    "@orcheng/properties-panel": ">=2026.12.3",
+    "monaco-editor": ">=0.46"
+  },
+  "devDependencies": {
+    "@orcheng/bpmn-js": "workspace:*",
+    "@orcheng/bpmn-js-properties-panel": "workspace:*",
+    "@orcheng/bpmn-js-element-templates": "workspace:*",
+    "@orcheng/element-template-editor": "workspace:*",
+    "@orcheng/element-template-icon-renderer": "workspace:*",
+    "@orcheng/bpm-i18n": "workspace:*",
+    "@orcheng/properties-panel": "workspace:*",
+    "monaco-editor": "catalog:",
+    "rimraf": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
+}

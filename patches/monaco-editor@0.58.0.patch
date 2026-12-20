@@ -1,0 +1,14 @@
+diff --git a/package.json b/package.json
+index 46b18fadf84316de5f46dadffe9f8bfb79f4c1f4..6e41f0627cbfdbb64b75d6fef77c062977642f6d 100644
+--- a/package.json
++++ b/package.json
+@@ -43,8 +43,7 @@
+       "import": "./esm/vs/index.js",
+       "require": "./min/vs/index.js"
+     },
+-    "./*.js": "./esm/vs/*.js",
+-    "./*": "./esm/vs/*.js"
++    "./*": "./*"
+   },
+   "repository": {
+     "type": "git",

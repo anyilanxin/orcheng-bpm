@@ -47,10 +47,11 @@ const SCHEMA_URI =
 const LEGACY_SCHEMA_URI =
   'https://unpkg.com/@orcheng/element-templates-json-schema@2026.12.3/schema/element-template.json';
 
-/** 所有编辑器实例共用同一模型 URI：fileMatch 一次注册即可覆盖全部实例 */
-const MODEL_URI = 'anyi://connector/element-template.json';
+/** 所有编辑器实例共用同一模型 URI 前缀：fileMatch 一次注册即可覆盖全部实例 */
+const MODEL_URI_PREFIX = 'anyi://connector/element-template';
 
 let jsonLanguageReady = false;
+let nextModelId = 0;
 
 /** JSON 语言能力只装配一次（jsonDefaults 为 Monaco 全局单例） */
 function ensureJsonLanguage(): void {
@@ -63,7 +64,7 @@ function ensureJsonLanguage(): void {
     allowComments: false,
     schemas: [SCHEMA_URI, LEGACY_SCHEMA_URI].map((uri) => ({
       uri,
-      fileMatch: [MODEL_URI],
+      fileMatch: [`${MODEL_URI_PREFIX}-*.json`],
       schema,
     })),
   });
@@ -110,7 +111,7 @@ export function createElementTemplateEditor(
   const model = monaco.editor.createModel(
     value,
     'json',
-    monaco.Uri.parse(MODEL_URI),
+    monaco.Uri.parse(`${MODEL_URI_PREFIX}-${++nextModelId}.json`),
   );
   const editor = monaco.editor.create(container, {
     model,
@@ -124,6 +125,19 @@ export function createElementTemplateEditor(
     fontSize: 13,
     wordWrap: 'on',
     scrollBeyondLastLine: false,
+    // 对齐只读预览区的轻量滚动条：去掉右侧概览尺标记条、滑块阴影与箭头按钮
+    overviewRulerLanes: 0,
+    hideCursorInOverviewRuler: true,
+    overviewRulerBorder: false,
+    scrollbar: {
+      verticalScrollbarSize: 8,
+      horizontalScrollbarSize: 8,
+      verticalSliderSize: 8,
+      horizontalSliderSize: 8,
+      useShadows: false,
+      verticalHasArrows: false,
+      horizontalHasArrows: false,
+    },
     readOnly,
     theme: dark ? 'vs-dark' : 'vs',
   });

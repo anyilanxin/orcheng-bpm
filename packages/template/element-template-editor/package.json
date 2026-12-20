@@ -1,6 +1,6 @@
 {
   "name": "@orcheng/element-template-editor",
-  "version": "2026.12.5",
+  "version": "2026.12.7",
   "description": "连接器模版 JSON 编辑器（Monaco）：JSON Schema 校验/结构补全、右键格式化、orcheng 绑定类型片段补全、粘贴图片写入 icon.contents（源自 element-template-playground 编辑体验）",
   "license": "GPL-2.0-only WITH CLASSPATH-EXCEPTION-2.0",
   "type": "module",
