@@ -54,19 +54,18 @@ function createElementTemplatePreview(container: HTMLElement, options?: {
   theme?: 'light' | 'dark';           // 缺省 light
   lang?: string;                      // zh-CN / zh-TW / en，缺省 zh-CN
   rendererTheme?: Record<string, string>; // 覆盖内核 bpmnRenderer 配色
-  panelWidth?: number | string;           // 右侧属性面板宽度：数字按 px，或 CSS 尺寸/轨道值，缺省 340px（与编辑模式一致）
+  panelWidth?: number | string;           // 初始属性面板宽度：数字按 px（钳制 260px ~ min(2000, 70vw)），或 CSS 尺寸/轨道值，缺省 340px（与编辑模式一致）；挂载后拖拽左缘分隔条调宽
 }): {
   setTemplate(template): void;
   setTheme(theme): void;   // 重建内核实例（配色为构造期配置）
   setLang(lang): void;     // 重建内核实例（词典为构造期配置）
-  setPanelWidth(width?: number | string | null): void; // 运行时调整右栏宽；传 null 恢复样式表默认
   destroy(): void;
 }
 ```
 
 样式入口 `@orcheng/element-template-preview/styles` 已包含内核画布、属性面板与模版分组样式。
 布局与面板色均可用 CSS 变量在宿主容器上覆盖（缺省值经 `:where()` 降权，继承值即可生效）：
-`--etp-pane-props`（右栏宽，缺省 340px）、`--etp-minimap-width` / `--etp-minimap-height`（悬浮预览展开尺寸，缺省 220×148）、
+`--etp-pane-props`（右栏初始宽，缺省 340px；拖拽分隔条后按像素实时更新）、`--etp-minimap-width` / `--etp-minimap-height`（悬浮预览展开尺寸，缺省 220×148）、
 `--etp-border`、`--etp-title-bg`、`--etp-title-color`、`--etp-panel-bg`、`--etp-canvas-bg`、`--etp-text`。
 悬浮预览点右上角减号折叠为图标钮，再点展开；无元素可渲染时自动隐藏并居中显示提示。
 属性面板内「已应用模版」的下拉切换入口在预览态默认隐藏。

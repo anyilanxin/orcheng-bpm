@@ -32,6 +32,10 @@ const EXTERNAL_LABEL_SLACK = 1.6;
 /** 手动编辑同步预览与 onChange 的防抖间隔（ms） */
 const CHANGE_DEBOUNCE_MS = 500;
 
+/** 属性面板拖拽调宽的像素边界（对齐 orcheng-modeler：上限 70vw 且不超过 2000px） */
+const MIN_PANEL_WIDTH = 260;
+const MAX_PANEL_WIDTH = 2000;
+
 /** 暗色下的缺省渲染配色；亮色沿用内核缺省主题 */
 const DARK_RENDERER_THEME = {
   defaultStrokeColor: '#d6d6da',
@@ -65,10 +69,18 @@ function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
-/** 属性面板宽度配置归一：正数按 px 处理，非空字符串原样作为 CSS 尺寸/轨道值 */
+function clampPanelWidth(width) {
+  const maxWidth = Math.max(
+    MIN_PANEL_WIDTH,
+    Math.min(MAX_PANEL_WIDTH, Math.floor(window.innerWidth * 0.7)),
+  );
+  return Math.round(Math.min(Math.max(width, MIN_PANEL_WIDTH), maxWidth));
+}
+
+/** 初始属性面板宽度归一：正数按 px 钳制，非空字符串原样作为 CSS 轨道值 */
 function toCssTrack(width) {
   if (typeof width === 'number' && Number.isFinite(width) && width > 0) {
-    return `${width}px`;
+    return `${clampPanelWidth(width)}px`;
   }
   if (typeof width === 'string' && width.trim()) {
     return width.trim();
@@ -108,12 +120,17 @@ function buildDom(container) {
   editorWrap.appendChild(editorHost);
   editorWrap.appendChild(minimap);
 
+  const propsWrap = element('div', 'etd-props-wrap');
   const propsHost = element('div', 'etd-props');
+  const resizer = element('div', 'etd-resizer');
+  resizer.title = '拖拽调整属性面板宽度';
+  propsWrap.appendChild(propsHost);
+  propsWrap.appendChild(resizer);
   root.appendChild(editorWrap);
-  root.appendChild(propsHost);
+  root.appendChild(propsWrap);
   container.appendChild(root);
 
-  return { root, editorHost, minimap, toggle, canvasHost, propsHost };
+  return { root, editorHost, minimap, toggle, canvasHost, propsWrap, propsHost, resizer };
 }
 
 /** 解析编辑器文本：空文本、非法 JSON、非对象分别归一 */
@@ -399,6 +416,41 @@ function createModeler() {
   }
 
   dom.toggle.addEventListener('click', onToggleClick);
+
+  let detachDrag = null;
+
+  function onResizeStart(event) {
+    if (event.button !== 0) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    const startX = event.clientX;
+    const startWidth = dom.propsWrap.getBoundingClientRect().width;
+
+    const onMove = (moveEvent) => {
+      const next = clampPanelWidth(startWidth - (moveEvent.clientX - startX));
+      dom.root.style.setProperty('--etd-pane-props', `${next}px`);
+      fitToElement();
+    };
+
+    const detach = () => {
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onEnd);
+      document.body.classList.remove('panel-resizing');
+      detachDrag = null;
+    };
+
+    const onEnd = () => detach();
+
+    document.body.classList.add('panel-resizing');
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onEnd);
+    detachDrag = detach;
+  }
+
+  dom.resizer.addEventListener('mousedown', onResizeStart);
+
   const observer =
     typeof ResizeObserver !== 'undefined'
       ? new ResizeObserver(() => {
@@ -478,16 +530,6 @@ function createModeler() {
       editor.setReadOnly(next);
     },
 
-    /** 调整右侧属性面板宽度（数字按 px；传 null/空串恢复样式表默认值） */
-    setPanelWidth(width) {
-      const track = toCssTrack(width);
-      if (track) {
-        dom.root.style.setProperty('--etd-pane-props', track);
-      } else {
-        dom.root.style.removeProperty('--etd-pane-props');
-      }
-    },
-
     destroy() {
       if (destroyed) {
         return;
@@ -497,8 +539,10 @@ function createModeler() {
         clearTimeout(changeTimer);
         changeTimer = null;
       }
+      detachDrag?.();
       observer?.disconnect();
       dom.toggle.removeEventListener('click', onToggleClick);
+      dom.resizer.removeEventListener('mousedown', onResizeStart);
       destroyModeler();
       editor.destroy();
       dom.root.remove();

@@ -191,12 +191,58 @@
   background: var(--etd-surface-medium);
 }
 
-/* ===== 属性面板：与左侧仅一条竖向分割线 ===== */
+/* ===== 属性面板：与左侧仅一条竖向分割线，左缘可拖拽调宽 ===== */
+.etd-props-wrap {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
 .etd-props {
+  height: 100%;
   min-width: 0;
   min-height: 0;
   overflow: auto;
   border-left: 1px solid var(--etd-border);
+}
+
+/* 拖拽分隔条：3px 视觉条 + 向左扩展 14px 命中热区（对齐 orcheng-modeler） */
+.etd-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -1px;
+  z-index: 5;
+  width: 3px;
+  cursor: col-resize;
+  background: transparent;
+  transition: background 0.18s ease;
+}
+
+.etd-resizer::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -8px;
+  width: 14px;
+  content: '';
+}
+
+.etd-resizer:hover,
+.etd-resizer:active,
+body.panel-resizing .etd-resizer {
+  background: #3b82f6;
+}
+
+/* 拖拽调宽期间全局禁选并禁用画布指针事件，避免 mousemove 被画布框选吞掉 */
+body.panel-resizing {
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: col-resize;
+}
+
+body.panel-resizing .djs-container {
+  pointer-events: none;
 }
 
 /* 隐藏「已应用模版」下拉入口，避免把预览形状换成别的模版导致属性与 JSON 脱节 */

@@ -131,10 +131,8 @@ function destroyCurrent(): void {
 
 watch(mode, mountCurrent);
 watch(sampleKey, mountCurrent);
-watch(panelWidth, (width) => {
-  designer?.setPanelWidth(width);
-  preview?.setPanelWidth(width);
-});
+// panelWidth 仅作初始宽度演示，切换时重建；挂载后直接拖拽属性面板左缘分隔条调宽
+watch(panelWidth, mountCurrent);
 watch(() => props.dark, (dark) => {
   designer?.setTheme(dark ? 'dark' : 'light');
   preview?.setTheme(dark ? 'dark' : 'light');
@@ -166,10 +164,10 @@ onBeforeUnmount(destroyCurrent);
         <option value="watch">File Watch（中间事件 / 外置标签）</option>
       </select>
       <select v-model="panelWidth" class="template-lab__select">
-        <option :value="null">右栏默认 (340px)</option>
-        <option :value="280">右栏 280px</option>
-        <option :value="420">右栏 420px</option>
-        <option value="40%">右栏 40%</option>
+        <option :value="null">右栏初始宽 (340px)</option>
+        <option :value="280">右栏初始宽 280px</option>
+        <option :value="420">右栏初始宽 420px</option>
+        <option value="40%">右栏初始宽 40%</option>
       </select>
       <span class="template-lab__status">{{ status }}</span>
       <button class="template-lab__back" @click="emit('close')">返回流程设计</button>

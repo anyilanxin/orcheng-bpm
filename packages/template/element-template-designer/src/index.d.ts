@@ -34,7 +34,7 @@ export interface TemplateDesignerOptions {
   readOnly?: boolean;
   /** 元素渲染配色（透传内核 bpmnRenderer：defaultStrokeColor / defaultFillColor / labelColor），缺省用内置明暗配色 */
   rendererTheme?: Record<string, string>;
-  /** 右侧属性面板宽度：正数按 px（如 360），或 CSS 尺寸/轨道字符串（如 '360px' / '30%' / 'minmax(300px, 40%)'），缺省 340px */
+  /** 初始右侧属性面板宽度：正数按 px（钳制在 260px ~ min(2000, 70vw)），或 CSS 尺寸/轨道字符串（如 '360px' / '30%'），缺省 340px；仅构造时生效，挂载后拖拽左缘分隔条调宽 */
   panelWidth?: number | string;
   /** 文本变化回调：手动编辑防抖 500ms 触发；setTemplate 立即触发 */
   onChange?: (change: TemplateDesignerChange) => void;
@@ -57,8 +57,6 @@ export interface TemplateDesignerHandle {
   setLang(lang: string): void;
   /** 切换只读模式 */
   setReadOnly(readOnly: boolean): void;
-  /** 调整右侧属性面板宽度（数字按 px；传 null/空串恢复样式表默认值 340px） */
-  setPanelWidth(width?: number | string | null): void;
   /** 销毁设计器：释放 Monaco 与内核实例、尺寸监听，移除容器内全部内容 */
   destroy(): void;
 }

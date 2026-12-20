@@ -37,6 +37,10 @@ const DARK_RENDERER_THEME = {
 
 const THEMES = ['light', 'dark'];
 
+/** 属性面板拖拽调宽的像素边界（对齐 orcheng-modeler：上限 70vw 且不超过 2000px） */
+const MIN_PANEL_WIDTH = 260;
+const MAX_PANEL_WIDTH = 2000;
+
 /** 宿主语言 → 内核词典：繁体中文取繁体词典，其余中文取简体，非中文走英文透传 */
 function kernelLocale(lang) {
   const tag = String(lang || '');
@@ -86,10 +90,18 @@ function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
-/** 属性面板宽度配置归一：正数按 px 处理，非空字符串原样作为 CSS 尺寸/轨道值 */
+function clampPanelWidth(width) {
+  const maxWidth = Math.max(
+    MIN_PANEL_WIDTH,
+    Math.min(MAX_PANEL_WIDTH, Math.floor(window.innerWidth * 0.7)),
+  );
+  return Math.round(Math.min(Math.max(width, MIN_PANEL_WIDTH), maxWidth));
+}
+
+/** 初始属性面板宽度归一：正数按 px 钳制，非空字符串原样作为 CSS 轨道值 */
 function toCssTrack(width) {
   if (typeof width === 'number' && Number.isFinite(width) && width > 0) {
-    return `${width}px`;
+    return `${clampPanelWidth(width)}px`;
   }
   if (typeof width === 'string' && width.trim()) {
     return width.trim();
@@ -147,9 +159,14 @@ function buildDom(container) {
   jsonWrap.appendChild(minimap);
   jsonWrap.appendChild(notice);
 
+  const propsWrap = element('div', 'etp-props-wrap');
   const propsHost = element('div', 'etp-props');
+  const resizer = element('div', 'etp-resizer');
+  resizer.title = '拖拽调整属性面板宽度';
+  propsWrap.appendChild(propsHost);
+  propsWrap.appendChild(resizer);
   root.appendChild(jsonWrap);
-  root.appendChild(propsHost);
+  root.appendChild(propsWrap);
   container.appendChild(root);
 
   return {
@@ -161,7 +178,9 @@ function buildDom(container) {
     notice,
     noticeText,
     noticeDetail,
+    propsWrap,
     propsHost,
+    resizer,
   };
 }
 
@@ -413,7 +432,7 @@ export function createElementTemplatePreview(container, options = {}) {
     }
   }
 
-  dom.toggle.addEventListener('click', () => {
+  const onToggleClick = () => {
     minimized = !minimized;
     dom.minimap.classList.toggle('etp-minimap--open', !minimized);
     syncToggle(messagesFor(state.lang));
@@ -421,7 +440,43 @@ export function createElementTemplatePreview(container, options = {}) {
       // 展开后尺寸监听触发前主动校准一次视口，避免折叠期间尺寸变化残留旧缩放
       requestAnimationFrame(() => fitToElement());
     }
-  });
+  };
+
+  dom.toggle.addEventListener('click', onToggleClick);
+
+  let detachDrag = null;
+
+  function onResizeStart(event) {
+    if (event.button !== 0) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    const startX = event.clientX;
+    const startWidth = dom.propsWrap.getBoundingClientRect().width;
+
+    const onMove = (moveEvent) => {
+      const next = clampPanelWidth(startWidth - (moveEvent.clientX - startX));
+      dom.root.style.setProperty('--etp-pane-props', `${next}px`);
+      fitToElement();
+    };
+
+    const detach = () => {
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onEnd);
+      document.body.classList.remove('panel-resizing');
+      detachDrag = null;
+    };
+
+    const onEnd = () => detach();
+
+    document.body.classList.add('panel-resizing');
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onEnd);
+    detachDrag = detach;
+  }
+
+  dom.resizer.addEventListener('mousedown', onResizeStart);
 
   const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => fitToElement()) : null;
   if (observer) {
@@ -456,19 +511,12 @@ export function createElementTemplatePreview(container, options = {}) {
       render();
     },
 
-    /** 调整右侧属性面板宽度（数字按 px；传 null/空串恢复样式表默认值） */
-    setPanelWidth(width) {
-      const track = toCssTrack(width);
-      if (track) {
-        dom.root.style.setProperty('--etp-pane-props', track);
-      } else {
-        dom.root.style.removeProperty('--etp-pane-props');
-      }
-    },
-
-    /** 销毁预览：释放内核实例与尺寸监听，移除容器内全部内容 */
+    /** 销毁预览：释放内核实例、拖拽与尺寸监听，移除容器内全部内容 */
     destroy() {
+      detachDrag?.();
       observer?.disconnect();
+      dom.toggle.removeEventListener('click', onToggleClick);
+      dom.resizer.removeEventListener('mousedown', onResizeStart);
       destroyModeler();
       dom.root.remove();
     },
