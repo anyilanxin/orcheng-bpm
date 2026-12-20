@@ -302,6 +302,8 @@ function createModeler() {
     container: dom.canvasHost,
     // 悬浮预览图禁止一切键盘操作（Delete/方向键/Ctrl+A 等）
     keyboard: { bind: false },
+    // 统一禁止滚轮缩放/滚动平移（内核在 canvas.mouseover 时会按该配置重置开关，仅 toggle(false) 会被重新打开）
+    zoomScroll: { enabled: false },
     additionalModules: [
       noContextPadModule,
       BpmnPropertiesPanelModule,
