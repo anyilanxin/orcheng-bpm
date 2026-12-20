@@ -17,10 +17,10 @@ import { messagesFor } from './messages.js';
 /** 模版未声明适用元素类型时的兜底类型 */
 const FALLBACK_ELEMENT_TYPE = 'bpmn:ServiceTask';
 
-/** 元素（含标签）在预览区内的占比（单元素紧凑预览区取 0.5，保证图标与外置标签清晰可读） */
-const ELEMENT_VIEW_SHARE = 0.5;
-const MIN_ZOOM = 0.6;
-const MAX_ZOOM = 2.4;
+/** 悬浮预览元素初始缩放（80% 尺寸，超出卡片时自动收敛适配） */
+const DEFAULT_ZOOM = 0.8;
+const MIN_ZOOM = 0.5;
+const MAX_ZOOM = 3.2;
 
 /** 元素初始落点（左上角，任意空白处即可，随后视口会居中到元素） */
 const ELEMENT_ORIGIN = { x: 100, y: 100 };
@@ -266,6 +266,10 @@ export function createElementTemplatePreview(container, options = {}) {
     theme: THEMES.includes(options.theme) ? options.theme : 'light',
     lang: String(options.lang || 'zh-CN'),
     rendererTheme: options.rendererTheme || null,
+    zoom:
+      typeof options.zoom === 'number' && Number.isFinite(options.zoom) && options.zoom > 0
+        ? options.zoom
+        : DEFAULT_ZOOM,
   };
 
   const dom = buildDom(container);
@@ -312,7 +316,7 @@ export function createElementTemplatePreview(container, options = {}) {
     dom.propsHost.replaceChildren();
   }
 
-  /** 视口居中到预览元素并按可视区缩放；容器尚无尺寸时跳过，尺寸就绪后重入 */
+  /** 视口按初始缩放居中到预览元素（超出卡片时自动收敛适配）；容器尚无尺寸时跳过，尺寸就绪后重入 */
   function fitToElement() {
     if (!modeler || !shape) {
       return;
@@ -329,11 +333,8 @@ export function createElementTemplatePreview(container, options = {}) {
     }
 
     const bounds = focusBounds(shape);
-    const zoom = clamp(
-      Math.min(width / (bounds.width / ELEMENT_VIEW_SHARE), height / (bounds.height / ELEMENT_VIEW_SHARE)),
-      MIN_ZOOM,
-      MAX_ZOOM,
-    );
+    const fitZoom = Math.min(width / (bounds.width * 1.12), height / (bounds.height * 1.12));
+    const zoom = clamp(Math.min(state.zoom, fitZoom), MIN_ZOOM, MAX_ZOOM);
 
     canvas.viewbox({
       x: bounds.x + bounds.width / 2 - width / (2 * zoom),
@@ -357,6 +358,8 @@ export function createElementTemplatePreview(container, options = {}) {
       container: dom.canvasHost,
       // 先以编辑模式装配：预览元素与模版属性要经建模命令落地，完成后切只读预览
       mode: 'edit',
+      // 悬浮预览图禁止一切键盘操作（Delete/方向键/Ctrl+A 等）
+      keyboard: { bind: false },
       additionalModules: [
         BpmnPropertiesPanelModule,
         BpmnPropertiesProviderModule,
@@ -370,6 +373,10 @@ export function createElementTemplatePreview(container, options = {}) {
       bpmnRenderer: { ...rendererTheme() },
       elementTemplateIconRenderer: { iconProperty: 'orcheng:modelerTemplateIcon' },
     });
+
+    // 禁止滚轮缩放与残留键盘绑定：悬浮图纯静态展示，仅代码侧 fitToElement 设定视口
+    instance.get('zoomScroll')?.toggle(false);
+    instance.get('keyboard')?.unbind();
 
     modeler = instance;
 

@@ -13,8 +13,8 @@
 :where(.etp) {
   /* 右栏宽度（默认 340px，与编辑模式一致）与悬浮预览尺寸，宿主可按版面覆盖 */
   --etp-pane-props: 340px;
-  --etp-minimap-width: 220px;
-  --etp-minimap-height: 148px;
+  --etp-minimap-width: 170px;
+  --etp-minimap-height: 110px;
 
   --etp-border: #e2e5ea;
   --etp-title-bg: #f5f6f8;

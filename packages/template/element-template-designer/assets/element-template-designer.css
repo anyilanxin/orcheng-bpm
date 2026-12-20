@@ -12,8 +12,8 @@
 /* 缺省变量用 :where() 降到零特异性：宿主在容器上映射 --etd-*（含主题翻转令牌）即可覆盖 */
 :where(.etd) {
   --etd-pane-props: 340px;
-  --etd-minimap-width: 220px;
-  --etd-minimap-height: 148px;
+  --etd-minimap-width: 170px;
+  --etd-minimap-height: 110px;
 
   --etd-border: #e2e5ea;
   --etd-surface-medium: #f0f2f5;

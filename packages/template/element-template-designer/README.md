@@ -39,6 +39,7 @@ function createElementTemplateDesigner(container: HTMLElement, options?: {
   readOnly?: boolean;
   rendererTheme?: Record<string, string>;
   panelWidth?: number | string; // 初始属性面板宽度：数字按 px（钳制 260px ~ min(2000, 70vw)），或 CSS 尺寸/轨道值，缺省 340px；挂载后拖拽左缘分隔条调宽
+  zoom?: number; // 悬浮元素预览初始缩放（1 = 100% 原始尺寸，0.8 = 80%），缺省 0.8；超出卡片时自动收敛适配，预览图禁止一切画布操作（拖拽/滚轮缩放/平移/键盘快捷键）
   onChange?: (change: { text: string; template: object | null; error?: string }) => void;
 }): {
   getTemplateJson(): string;
@@ -55,6 +56,6 @@ function createElementTemplateDesigner(container: HTMLElement, options?: {
 
 样式入口 `@orcheng/element-template-designer/styles` 已包含内核画布、属性面板与模版分组样式。
 布局与配色均可用 CSS 变量在宿主容器上覆盖（缺省值经 `:where()` 降权）：
-`--etd-pane-props`（右栏初始宽，缺省 340px；拖拽分隔条后按像素实时更新）、`--etd-minimap-width` / `--etd-minimap-height`（悬浮预览展开尺寸，缺省 220×148）、
+`--etd-pane-props`（右栏初始宽，缺省 340px；拖拽分隔条后按像素实时更新）、`--etd-minimap-width` / `--etd-minimap-height`（悬浮预览展开尺寸，缺省 170×110）、
 `--etd-border`、`--etd-panel-bg`、`--etd-canvas-bg`、`--etd-editor-bg`、`--etd-text`。
 编辑 JSON 或粘贴/写入图标后防抖 500ms 自动刷新悬浮元素与属性分组；非法 JSON 时仅隐藏悬浮预览，不打断编辑。

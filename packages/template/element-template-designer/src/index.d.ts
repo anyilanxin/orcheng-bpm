@@ -36,6 +36,8 @@ export interface TemplateDesignerOptions {
   rendererTheme?: Record<string, string>;
   /** 初始右侧属性面板宽度：正数按 px（钳制在 260px ~ min(2000, 70vw)），或 CSS 尺寸/轨道字符串（如 '360px' / '30%'），缺省 340px；仅构造时生效，挂载后拖拽左缘分隔条调宽 */
   panelWidth?: number | string;
+  /** 悬浮元素预览的初始缩放倍数（如 1 = 100% 原始尺寸、0.8 = 80%），缺省 0.8；元素超出卡片时自动收敛适配；预览图禁止一切画布操作（拖拽/滚轮缩放/平移/键盘快捷键） */
+  zoom?: number;
   /** 文本变化回调：手动编辑防抖 500ms 触发；setTemplate 立即触发 */
   onChange?: (change: TemplateDesignerChange) => void;
 }

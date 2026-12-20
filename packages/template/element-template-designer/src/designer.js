@@ -18,10 +18,10 @@ import { messagesFor } from './messages.js';
 /** 模版未声明适用元素类型时的兜底类型 */
 const FALLBACK_ELEMENT_TYPE = 'bpmn:ServiceTask';
 
-/** 元素（含外置标签）在悬浮预览区内的占比 */
-const ELEMENT_VIEW_SHARE = 0.5;
+/** 悬浮预览元素初始缩放（80% 尺寸，超出卡片时自动收敛适配） */
+const DEFAULT_ZOOM = 0.8;
 const MIN_ZOOM = 0.5;
-const MAX_ZOOM = 2.4;
+const MAX_ZOOM = 3.2;
 
 /** 元素初始落点（任意空白处即可，随后视口会居中到元素） */
 const ELEMENT_ORIGIN = { x: 100, y: 100 };
@@ -222,6 +222,10 @@ export function createElementTemplateDesigner(container, options = {}) {
     lang: String(options.lang || 'zh-CN'),
     readOnly: Boolean(options.readOnly),
     rendererTheme: options.rendererTheme || null,
+    zoom:
+      typeof options.zoom === 'number' && Number.isFinite(options.zoom) && options.zoom > 0
+        ? options.zoom
+        : DEFAULT_ZOOM,
     onChange: options.onChange || null,
   };
 
@@ -269,11 +273,8 @@ export function createElementTemplateDesigner(container, options = {}) {
     }
 
     const bounds = focusBounds(shape);
-    const zoom = clamp(
-      Math.min(width / (bounds.width / ELEMENT_VIEW_SHARE), height / (bounds.height / ELEMENT_VIEW_SHARE)),
-      MIN_ZOOM,
-      MAX_ZOOM,
-    );
+    const fitZoom = Math.min(width / (bounds.width * 1.12), height / (bounds.height * 1.12));
+    const zoom = clamp(Math.min(state.zoom, fitZoom), MIN_ZOOM, MAX_ZOOM);
 
     canvas.viewbox({
       x: bounds.x + bounds.width / 2 - width / (2 * zoom),
@@ -299,23 +300,29 @@ const noContextPadModule = {
 function createModeler() {
   const instance = new Modeler({
     container: dom.canvasHost,
+    // 悬浮预览图禁止一切键盘操作（Delete/方向键/Ctrl+A 等）
+    keyboard: { bind: false },
     additionalModules: [
       noContextPadModule,
-        BpmnPropertiesPanelModule,
-        BpmnPropertiesProviderModule,
-        OrchengPropertiesProviderModule,
-        CloudElementTemplatesPropertiesProviderModule,
-        ElementTemplateIconRenderer,
-        templateCompatModule,
-      ],
-      propertiesPanel: { parent: dom.propsHost },
-      bpmnI18n: bpmnI18nConfig(kernelLocale(state.lang)),
-      bpmnRenderer: { ...rendererTheme() },
-      elementTemplateIconRenderer: { iconProperty: 'orcheng:modelerTemplateIcon' },
-    });
+      BpmnPropertiesPanelModule,
+      BpmnPropertiesProviderModule,
+      OrchengPropertiesProviderModule,
+      CloudElementTemplatesPropertiesProviderModule,
+      ElementTemplateIconRenderer,
+      templateCompatModule,
+    ],
+    propertiesPanel: { parent: dom.propsHost },
+    bpmnI18n: bpmnI18nConfig(kernelLocale(state.lang)),
+    bpmnRenderer: { ...rendererTheme() },
+    elementTemplateIconRenderer: { iconProperty: 'orcheng:modelerTemplateIcon' },
+  });
 
-    return instance;
-  }
+  // 禁止滚轮缩放与残留键盘绑定：悬浮图纯静态展示，仅代码侧 fitToElement 设定视口
+  instance.get('zoomScroll')?.toggle(false);
+  instance.get('keyboard')?.unbind();
+
+  return instance;
+}
 
   function destroyModeler() {
     if (modeler) {
@@ -345,6 +352,7 @@ function createModeler() {
     }
 
     try {
+      modeler.setMode('edit');
       modeler.initEmpty();
       shape = null;
 
@@ -366,6 +374,8 @@ function createModeler() {
       modeler.get('elementTemplates').applyTemplate(shape, resolved);
       relaxExternalLabel(modeler, shape);
       modeler.get('selection').select(shape);
+      // 单元素预览禁止拖动/缩放元素（规则层与 preview 包一致）
+      modeler.setMode('preview');
 
       dom.minimap.hidden = false;
       fitToElement();
