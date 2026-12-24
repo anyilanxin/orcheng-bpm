@@ -57,13 +57,46 @@ export class ExternalLabelBehavior extends CommandInterceptor {
       }
     });
 
-    // 文本变更：显/隐标签并按文字量收敛宽高（形内标签宿主已随命令脏标记重绘）
+    // 文本变更：显/隐标签并按文字量收敛宽高（形内标签宿主已随命令脏标记重绘）。
+    // 属性面板修改 name 走 properties.update 而非 label.update（见 NameProps.js），
+    // 两路命令须保持同一套外部标签同步语义。
+    // 分相契约（diagram-js CommandStack）：
+    // - postExecute 仅在首次执行触发（redo 不再触发），只用于缺失标签时派生
+    //   modeling.createLabel 嵌套命令（redo 会自动重放栈内嵌套命令）；
+    // - executed / reverted 在执行、撤销、重做三态都会触发，用于对称收敛既有
+    //   标签的显/隐与尺寸（原子相内不派生命令，仅改属性 + 发 element.changed）。
+    const syncIfNameChanged = (event: any, checkProps: boolean): void => {
+      const { element, properties } = event.context;
+      if (checkProps && (!properties || !('name' in properties))) {
+        return;
+      }
+      const host = element?.labelTarget ?? element;
+      if (needsExternalLabel(host, this.elementTypes) && host.labels?.[0]) {
+        this.syncLabel(host, host.labels[0]);
+      }
+    };
+
     this.postExecute('label.update', (event: any) => {
-      const host = event.context.element;
-      if (needsExternalLabel(host, this.elementTypes)) {
+      const host = event.context.element?.labelTarget ?? event.context.element;
+      if (needsExternalLabel(host, this.elementTypes) && !host.labels?.[0]) {
         this.ensureLabel(host);
       }
     });
+    this.postExecute('properties.update', (event: any) => {
+      const { element, properties } = event.context;
+      if (!properties || !('name' in properties)) {
+        return;
+      }
+      const host = element?.labelTarget ?? element;
+      if (needsExternalLabel(host, this.elementTypes) && !host.labels?.[0]) {
+        this.ensureLabel(host);
+      }
+    });
+
+    this.executed('label.update', (event: any) => syncIfNameChanged(event, false));
+    this.executed('properties.update', (event: any) => syncIfNameChanged(event, true));
+    this.reverted('label.update', (event: any) => syncIfNameChanged(event, false));
+    this.reverted('properties.update', (event: any) => syncIfNameChanged(event, true));
 
     // 程序化移动宿主时标签随动：LabelSupport 只把标签纳入拖拽
     // （elements.move）闭包，shape.move 单元素路径不带标签——嵌套同 delta
@@ -105,9 +138,9 @@ export class ExternalLabelBehavior extends CommandInterceptor {
   }
 
   private ensureLabel(host: any): void {
-    const text: string | undefined = host.businessObject?.name;
     const label = host.labels?.[0];
     if (!label) {
+      const text: string | undefined = host.businessObject?.name;
       const box = absoluteLabelBox(this.textUtil, host, text);
       const created = this.elementFactory.create('label', {
         ...externalLabelAttrs(host),
@@ -121,6 +154,11 @@ export class ExternalLabelBehavior extends CommandInterceptor {
       );
       return;
     }
+    this.syncLabel(host, label);
+  }
+
+  private syncLabel(host: any, label: any): void {
+    const text: string | undefined = host.businessObject?.name;
     const wasHidden = label.hidden;
     label.hidden = !text;
     if (text) {

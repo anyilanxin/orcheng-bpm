@@ -135,7 +135,7 @@ export class BpmnContextPadProvider {
 
     // ---- 追加族（流节点；快捷追加序见 APPENDABLE_BY_FAMILY） ----
     // 事件子流程独立（规范 §13.5.4）：不作连线端点，追加/连线入口全无
-    const appendableFlowNode = this.isFlowNode(element) && type !== 'bpmn:EndEvent' && type !== 'bpmn:BoundaryEvent'
+    const appendableFlowNode = this.isFlowNode(element) && type !== 'bpmn:EndEvent'
       && !isEventSubProcess(element);
     if (appendableFlowNode) {
       const family = this.elementTypes.family(type);
