@@ -74,7 +74,19 @@ export class AppendPreview {
 
     const created: any[] = [shape];
     const connType = hints.connection?.type;
-    if (connType && this.rules.allowed('connection.create', { source, target: shape })) {
+    // 幽灵 shape 未入画布，parent 为空；池内规则校验 poolOf(target) 会误判为 root ≠ sourcePool
+    // 从而跳过预览连线。仅在 allowed 判定期间临时借用 source.parent 并立即还原
+    let canConnect = false;
+    if (connType) {
+      const prevParent = shape.parent;
+      shape.parent = source.parent;
+      try {
+        canConnect = !!this.rules.allowed('connection.create', { source, target: shape });
+      } finally {
+        shape.parent = prevParent;
+      }
+    }
+    if (connType && canConnect) {
       const connBo = this.bpmnFactory.create<any>({ $type: connType });
       this.ghostBos.push(connBo);
       // 鸭子类型幽灵连接：渲染器只读 businessObject/waypoints/colors，

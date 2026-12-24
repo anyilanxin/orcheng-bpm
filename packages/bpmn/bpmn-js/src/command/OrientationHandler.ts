@@ -69,6 +69,7 @@ import type ElementRegistry from 'diagram-js/lib/core/ElementRegistry';
 import type { OrientationService, ModelOrientation } from '../meta/Orientation';
 import { SIZES, isSubProcessFamily } from '../meta/ElementTypes';
 import { refitLaneBands } from '../util/PoolGeometry';
+import { boundaryAlong } from '../layout/BpmnLayouter';
 import { applyRect, snapshotWaypoints } from '@orcheng/kernel-shared';
 
 /** 结构容器族：区域随轴换向（宽高互换）；普通图形符号尺寸朝向无关 */
@@ -527,6 +528,10 @@ export class OrientationHandler implements CommandHandler {
     const dx = Math.abs(point.x - toward.x);
     const dy = Math.abs(point.y - toward.y);
     if (dx > 0.5 && dy > 0.5) {
+      // 斜向直线（消息流/关联）：形状未换向，转置后按当前指向重裁到真实轮廓
+      const cropped = boundaryAlong(shape, toward);
+      point.x = cropped.x;
+      point.y = cropped.y;
       return;
     }
     if (dx <= 0.5) {

@@ -325,15 +325,25 @@ export class BpmnRenderer extends BaseRenderer {
     const stroke = this.themeFor(connection).stroke;
     const points = connection.waypoints;
     const last = points[points.length - 1];
-    const prev = points[points.length - 2] ?? last;
+    // 从后往前跳过与末端重合的点（防止重合点导致零长方向角）
+    let prev = last;
+    for (let i = points.length - 2; i >= 0; i--) {
+      if (Math.hypot(last.x - points[i].x, last.y - points[i].y) >= 0.5) {
+        prev = points[i];
+        break;
+      }
+    }
 
-    // 带末端箭头的类型：线段终点与箭头尖端一起后退（避开目标描边带）
+    // 带末端箭头的类型：线段终点与箭头尖端一起后退（避开目标描边带）。
+    // 退距不超过末段一半，防短末段时 tip 越过 prev 导致箭头翻转 180°。
     const hasArrow = BpmnRenderer.ENDPOINT_DECORATORS.has(bo.$type);
-    const angle = Math.atan2(last.y - prev.y, last.x - prev.x);
+    const segLen = Math.hypot(last.x - prev.x, last.y - prev.y);
+    const angle = segLen >= 0.5 ? Math.atan2(last.y - prev.y, last.x - prev.x) : 0;
+    const retreat = Math.min(ARROW_TIP_RETREAT, segLen * 0.5);
     const tip = hasArrow
       ? {
-          x: last.x - ARROW_TIP_RETREAT * Math.cos(angle),
-          y: last.y - ARROW_TIP_RETREAT * Math.sin(angle)
+          x: last.x - retreat * Math.cos(angle),
+          y: last.y - retreat * Math.sin(angle)
         }
       : last;
     const linePoints = hasArrow ? [...points.slice(0, -1), tip] : points;
@@ -353,34 +363,34 @@ export class BpmnRenderer extends BaseRenderer {
 
     const decorate = BpmnRenderer.endpointDecorators(bo);
     if (decorate) {
-      decorate(this, visuals, { points, prev, tip, stroke, bo });
+      decorate(this, visuals, { points, prev, tip, angle, stroke, bo });
     }
     return visuals;
   }
 
   /** 连线端点装饰契约：各类型一个装饰器，策略表分发（无装饰的类型不进表） */
   private static readonly ENDPOINT_DECORATORS: Map<string, (r: BpmnRenderer, g: SVGElement, ctx: {
-    points: any[]; prev: any; tip: any; stroke: string; bo: any;
+    points: any[]; prev: any; tip: any; angle: number; stroke: string; bo: any;
   }) => void> = new Map([
     [
       'bpmn:MessageFlow',
-      (r, g, { points, prev, tip, stroke }) => {
-        r.appendOpenArrow(g, prev, tip, stroke);
+      (r, g, { points, tip, angle, stroke }) => {
+        r.appendOpenArrow(g, tip, angle, stroke);
         r.appendSourceCircle(g, points[0], stroke);
       }
     ],
     [
       'bpmn:DataInputAssociation',
-      (r, g, { prev, tip, stroke }) => r.appendOpenArrow(g, prev, tip, stroke)
+      (r, g, { tip, angle, stroke }) => r.appendOpenArrow(g, tip, angle, stroke)
     ],
     [
       'bpmn:DataOutputAssociation',
-      (r, g, { prev, tip, stroke }) => r.appendOpenArrow(g, prev, tip, stroke)
+      (r, g, { tip, angle, stroke }) => r.appendOpenArrow(g, tip, angle, stroke)
     ],
     [
       'bpmn:SequenceFlow',
-      (r, g, { points, tip, stroke, bo }) => {
-        r.appendFilledArrow(g, points[points.length - 2] ?? tip, tip, stroke);
+      (r, g, { points, tip, angle, stroke, bo }) => {
+        r.appendFilledArrow(g, tip, angle, stroke);
         // 条件流菱形（规范 §10.5.1）：条件表达式存在且源非网关（网关出线本身
         // 即条件分支语境，规范示例不加菱形）；默认流（斜杠）优先不叠加。
         // 默认流判定：源元素 default 属性指向本流（XSD 契约；无独立标志位）
@@ -666,9 +676,8 @@ export class BpmnRenderer extends BaseRenderer {
 
   // ---------------- 连线端点装饰 ----------------
 
-  /** 箭头两翼端点（from→to 方向；实心/开口两种箭头共用同一翼几何） */
-  private static arrowWingTips(from: any, to: any): { p1: { x: number; y: number }; p2: { x: number; y: number } } {
-    const angle = Math.atan2(to.y - from.y, to.x - from.x);
+  /** 箭头两翼端点（按给定方向角 angle；实心/开口两种箭头共用同一翼几何） */
+  private static arrowWingTips(to: any, angle: number): { p1: { x: number; y: number }; p2: { x: number; y: number } } {
     const a1 = angle + Math.PI - ARROW_HALF_ANGLE;
     const a2 = angle + Math.PI + ARROW_HALF_ANGLE;
     return {
@@ -677,8 +686,8 @@ export class BpmnRenderer extends BaseRenderer {
     };
   }
 
-  private appendFilledArrow(visuals: SVGElement, from: any, to: any, stroke: string): void {
-    const { p1, p2 } = BpmnRenderer.arrowWingTips(from, to);
+  private appendFilledArrow(visuals: SVGElement, to: any, angle: number, stroke: string): void {
+    const { p1, p2 } = BpmnRenderer.arrowWingTips(to, angle);
     const arrow = create('path');
     attr(arrow, {
       d: `M${to.x},${to.y} L${p1.x},${p1.y} L${p2.x},${p2.y} Z`,
@@ -692,8 +701,8 @@ export class BpmnRenderer extends BaseRenderer {
     append(visuals, arrow);
   }
 
-  private appendOpenArrow(visuals: SVGElement, from: any, to: any, stroke: string): void {
-    const { p1, p2 } = BpmnRenderer.arrowWingTips(from, to);
+  private appendOpenArrow(visuals: SVGElement, to: any, angle: number, stroke: string): void {
+    const { p1, p2 } = BpmnRenderer.arrowWingTips(to, angle);
     const arrow = create('path');
     attr(arrow, {
       d: `M${p1.x},${p1.y} L${to.x},${to.y} L${p2.x},${p2.y}`,

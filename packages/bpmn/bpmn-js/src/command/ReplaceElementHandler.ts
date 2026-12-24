@@ -220,13 +220,21 @@ export class ReplaceElementHandler implements CommandHandler {
     return [...(element.incoming ?? []), ...(element.outgoing ?? [])];
   }
 
-  /** 尺寸变化后整体重布挂线（全量规范锚点路由），返回含连线的变更集 */
+  /** 尺寸变化后重布挂线：已有手动弯点（>2 点）传局部修复提示保留弯点，否则全量规划 */
   private relayout(element: any): any[] {
     const attached = this.attached(element);
     for (const connection of attached) {
+      const wps = connection.waypoints;
+      const hasBends = wps && wps.length > 2;
       connection.waypoints = this.layouter.layoutConnection(connection, {
         source: connection.source,
-        target: connection.target
+        target: connection.target,
+        ...(hasBends
+          ? {
+              ...(connection.source === element ? { connectionStart: wps[0] } : {}),
+              ...(connection.target === element ? { connectionEnd: wps[wps.length - 1] } : {})
+            }
+          : {})
       });
     }
     return [element, ...attached];

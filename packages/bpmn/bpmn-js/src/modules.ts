@@ -99,6 +99,7 @@ import { MinResizeBehavior } from './behavior/MinResizeBehavior';
 import { SubProcessMembershipBehavior } from './behavior/SubProcessMembershipBehavior';
 import { LabelBehavior } from './behavior/LabelBehavior';
 import { AutoPlacementBehavior } from './behavior/AutoPlacementBehavior';
+import { BpmnConnectSnapping } from './behavior/BpmnConnectSnapping';
 import { CollaborationBehavior } from './behavior/CollaborationBehavior';
 import { TextAnnotationBehavior } from './behavior/TextAnnotationBehavior';
 import { DropTargetBehavior } from './behavior/DropTargetBehavior';
@@ -266,11 +267,12 @@ export const BpmnModelingModule: ModuleDeclaration = {
 /** 交互行为：直编 / 自动摆放 / 注记自适应 / 外部标签元素生命周期（自包含：直编/编辑动作/选择基座） */
 export const BpmnBehaviorModule: ModuleDeclaration = {
   __depends__: [DirectEditingModule, EditorActionsModule, SelectionModule],
-  __init__: ['bpmnLabelEditingProvider', 'labelBehavior', 'externalLabelBehavior', 'labelSupport', 'autoPlacementBehavior', 'textAnnotationBehavior', 'dropTargetBehavior', 'linkCatchBehavior', 'blankLassoBehavior', 'bpmnEditorActions', 'laneSelectionOutlineBehavior'],
+  __init__: ['bpmnLabelEditingProvider', 'labelBehavior', 'externalLabelBehavior', 'labelSupport', 'autoPlacementBehavior', 'bpmnConnectSnapping', 'textAnnotationBehavior', 'dropTargetBehavior', 'linkCatchBehavior', 'blankLassoBehavior', 'bpmnEditorActions', 'laneSelectionOutlineBehavior'],
   'bpmnLabelEditingProvider': ['type', BpmnLabelEditingProvider],
   'labelBehavior': ['type', LabelBehavior],
   'externalLabelBehavior': ['type', ExternalLabelBehavior],
   'autoPlacementBehavior': ['type', AutoPlacementBehavior],
+  'bpmnConnectSnapping': ['type', BpmnConnectSnapping],
   'textAnnotationBehavior': ['type', TextAnnotationBehavior],
   'dropTargetBehavior': ['type', DropTargetBehavior],
   'linkCatchBehavior': ['type', LinkCatchBehavior],
