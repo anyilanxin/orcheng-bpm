@@ -6,6 +6,10 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Fixed（@orcheng/bpmn-js 2026.12.5）
+
+- Comprehensive overhaul of connection routing, rendering and orthogonal snapping in `@orcheng/bpmn-js` (commit `d5a1396`); package bumped to `2026.12.5`.
+
 ### Changed
 
 - Unified every in-house namespace onto the `http://anyilanxin.com/orcheng/schema/<domain>/<version>` scheme: the BPMN extension namespace is now `http://anyilanxin.com/orcheng/schema/bpmn/1.0`; the DMN extension namespace is `http://anyilanxin.com/orcheng/schema/dmn/1.0` (the engine-side and modeler-side forms previously diverged — they now agree, so orcheng-prefixed DMN attributes survive the modeler-to-engine round trip); the default DMN target namespace is `http://anyilanxin.com/orcheng/schema/dmn`; the modeler marker namespace is `http://anyilanxin.com/orcheng/schema/modeler/1.0`; and the element-templates JSON schema `$id` is `http://anyilanxin.com/orcheng/schema/element-templates/1.0`. Standard OMG and bpmn.io namespaces are untouched. Documents carrying the previous in-house namespace forms are no longer recognized.
