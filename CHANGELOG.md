@@ -6,9 +6,9 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
-### Fixed（@orcheng/bpmn-js 2026.12.5）
+### Fixed（@orcheng/bpmn-js 2026.12.6）
 
-- Comprehensive overhaul of connection routing, rendering and orthogonal snapping in `@orcheng/bpmn-js` (commit `d5a1396`); package bumped to `2026.12.5`.
+- Comprehensive overhaul of connection routing, rendering and orthogonal snapping in `@orcheng/bpmn-js` (commit `d5a1396`); package bumped to `2026.12.6` (supersedes `2026.12.5`, which was mis-published with a leaked `workspace:` dependency protocol and has been deprecated).
 
 ### Changed
 
