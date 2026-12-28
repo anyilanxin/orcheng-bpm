@@ -211,11 +211,6 @@ export const SHAPE_TYPES: ShapeTypeMeta[] = [
     family: 'event', labelMode: 'external'
   },
   {
-    type: 'bpmn:StartEvent', label: 'Parallel multiple start event', width: SIZES.EVENT, height: SIZES.EVENT,
-    symbol: 'eventStart', eventSymbol: 'parallelMultiple', paletteGroup: 'startEvents', order: 90, replaceFamily: 'startEvent',
-    family: 'event', labelMode: 'external'
-  },
-  {
     // 规范 §10.5：补偿开始仅事件子流程内合法
     type: 'bpmn:StartEvent', label: 'Compensation start event', width: SIZES.EVENT, height: SIZES.EVENT,
     symbol: 'eventStart', eventSymbol: 'compensation', paletteGroup: 'startEvents', order: 95, replaceFamily: 'startEvent',
@@ -250,11 +245,6 @@ export const SHAPE_TYPES: ShapeTypeMeta[] = [
   {
     type: 'bpmn:StartEvent', label: 'Non-interrupting multiple start event', width: SIZES.EVENT, height: SIZES.EVENT,
     symbol: 'eventStart', eventSymbol: 'multiple', nonInterrupting: true, paletteGroup: 'startEvents', order: 160, replaceFamily: 'startEvent',
-    family: 'event', labelMode: 'external'
-  },
-  {
-    type: 'bpmn:StartEvent', label: 'Non-interrupting parallel multiple start event', width: SIZES.EVENT, height: SIZES.EVENT,
-    symbol: 'eventStart', eventSymbol: 'parallelMultiple', nonInterrupting: true, paletteGroup: 'startEvents', order: 170, replaceFamily: 'startEvent',
     family: 'event', labelMode: 'external'
   },
   // ---- 中间捕获（细双线圆） ----
@@ -297,11 +287,6 @@ export const SHAPE_TYPES: ShapeTypeMeta[] = [
   {
     type: 'bpmn:IntermediateCatchEvent', label: 'Multiple intermediate catch', width: SIZES.EVENT, height: SIZES.EVENT,
     symbol: 'eventCatch', eventSymbol: 'multiple', paletteGroup: 'intermediateCatch', order: 80, replaceFamily: 'intermediateCatch',
-    family: 'event', labelMode: 'external'
-  },
-  {
-    type: 'bpmn:IntermediateCatchEvent', label: 'Parallel multiple intermediate catch', width: SIZES.EVENT, height: SIZES.EVENT,
-    symbol: 'eventCatch', eventSymbol: 'parallelMultiple', paletteGroup: 'intermediateCatch', order: 90, replaceFamily: 'intermediateCatch',
     family: 'event', labelMode: 'external'
   },
   // ---- 中间抛出 ----
@@ -379,11 +364,6 @@ export const SHAPE_TYPES: ShapeTypeMeta[] = [
     family: 'event', labelMode: 'external'
   },
   {
-    type: 'bpmn:BoundaryEvent', label: 'Parallel multiple boundary event', width: SIZES.EVENT, height: SIZES.EVENT,
-    symbol: 'eventBoundary', eventSymbol: 'parallelMultiple', paletteGroup: 'boundaryEvents', order: 80, replaceFamily: 'boundaryEvent',
-    family: 'event', labelMode: 'external'
-  },
-  {
     // 规范 §10.5：取消边界仅事务子流程边界合法
     type: 'bpmn:BoundaryEvent', label: 'Cancel boundary event', width: SIZES.EVENT, height: SIZES.EVENT,
     symbol: 'eventBoundary', eventSymbol: 'cancel', paletteGroup: 'boundaryEvents', order: 90, replaceFamily: 'boundaryEvent',
@@ -423,11 +403,6 @@ export const SHAPE_TYPES: ShapeTypeMeta[] = [
   {
     type: 'bpmn:BoundaryEvent', label: 'Non-interrupting multiple boundary event', width: SIZES.EVENT, height: SIZES.EVENT,
     symbol: 'eventBoundary', eventSymbol: 'multiple', nonInterrupting: true, paletteGroup: 'boundaryEvents', order: 160, replaceFamily: 'boundaryEvent',
-    family: 'event', labelMode: 'external'
-  },
-  {
-    type: 'bpmn:BoundaryEvent', label: 'Non-interrupting parallel multiple boundary event', width: SIZES.EVENT, height: SIZES.EVENT,
-    symbol: 'eventBoundary', eventSymbol: 'parallelMultiple', nonInterrupting: true, paletteGroup: 'boundaryEvents', order: 170, replaceFamily: 'boundaryEvent',
     family: 'event', labelMode: 'external'
   },
   // ---- 结束事件（粗单线圆） ----
@@ -595,11 +570,11 @@ function startEventFormKey(eventSymbol: string | undefined, nonInterrupting?: bo
  * 替换菜单与创建菜单共用（BpmnReplaceMenuProvider / BpmnCreateMenuProvider）。
  */
 const START_EVENT_ALLOWED: Record<StartEventHostContext, ReadonlySet<string>> = {
-  process: new Set(['none', 'message', 'timer', 'conditional', 'signal', 'multiple', 'parallelMultiple']),
+  process: new Set(['none', 'message', 'timer', 'conditional', 'signal', 'multiple']),
   subProcess: new Set(['none']),
   eventSubProcess: new Set([
-    'message', 'timer', 'error', 'escalation', 'compensation', 'conditional', 'signal', 'multiple', 'parallelMultiple',
-    'message#ni', 'timer#ni', 'escalation#ni', 'conditional#ni', 'signal#ni', 'multiple#ni', 'parallelMultiple#ni'
+    'message', 'timer', 'error', 'escalation', 'compensation', 'conditional', 'signal', 'multiple',
+    'message#ni', 'timer#ni', 'escalation#ni', 'conditional#ni', 'signal#ni', 'multiple#ni'
   ])
 };
 
