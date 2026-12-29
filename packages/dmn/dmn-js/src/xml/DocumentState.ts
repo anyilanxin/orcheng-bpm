@@ -28,6 +28,7 @@
  */
 import type { DmnFactory } from '../factory/DmnFactory';
 import type { DmnDocument } from '../Types';
+import { mainDiagram } from './DmnReader';
 
 export class DmnDocumentState {
   static $inject = ['dmnFactory', 'dmnIds'];
@@ -83,8 +84,8 @@ export class DmnDocumentState {
     this.ids.clear();
   }
 
-  /** 主图 DMNDiagram（DI 节点挂接点；空文档/导入文档均保证存在） */
+  /** 主图 DMNDiagram（与 DmnReader.mainDiagram 规则一致；空文档/导入文档均保证存在） */
   get diagram(): any | null {
-    return this.definitions?.dmnDI?.diagrams?.[0] ?? null;
+    return mainDiagram(this.definitions)?.diagram ?? null;
   }
 }

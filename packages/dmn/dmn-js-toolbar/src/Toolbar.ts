@@ -16,53 +16,27 @@
  * that accompanied this work).
  */
 /**
- * 悬浮工具栏服务（对齐 bpmn 线 @orcheng/bpmn-js-toolbar 契约，2026-10-28
- * 用户裁定：同款工具栏、**无布局（转置）钮**——dmn 无朝向模型）：渲染进画布
- * 容器、相对画布水平居中。内置动作（颜色组：设置/清除选中元素颜色 / 撤销
- * 重做组（含重置画布钮，经 dmnjs 门面重导模板，`dmnToolbar.resetXml` 可覆盖
- * 缺省模板）/ 缩放组）走内核服务；宿主经
- * `dmnToolbar.actions` 注册应用级动作（导入导出等——render() 可放任意控件），
- * 按 group 连续成组、换组分隔。
- * 宽度上限 min(画布容器宽 × ½, 视口宽 × ⅓)，装不下的尾段自动收进「更多」
- * 弹层（容器尺寸/模式变化即时重排）。
- *
- * 只读实例（Viewer/NavigatedViewer）可装配：撤销重做/颜色组依赖的
- * commandStack/modeling 经注入器非严格解析（缺失即 null，整组不建），
- * 缩放组与宿主动作照常——宿主声明 showInPreview 的动作在只读态保留。
- *
- * 皮肤全部走 --bio-* 语义令牌（宿主 .djs-container 令牌作用域，暗色随宿主
- * 热切换）；预览（只读）模式下隐藏编辑动作，仅保留声明 showInPreview 的
- * 宿主动作。
+ * 悬浮工具栏协调器（精简版）：
+ * - 组装宿主动作、内置颜色控件（ColorPickerControl）、历史组、缩放组与溢出收纳（OverflowLayout）；
+ * - 兼容编辑与只读（Viewer/NavigatedViewer）三形态，对外导出与 CSS 类名 100% 向后兼容。
  */
 import type EventBus from 'diagram-js/lib/core/EventBus';
 import type Canvas from 'diagram-js/lib/core/Canvas';
 import type CommandStack from 'diagram-js/lib/command/CommandStack';
 import { ICONS } from './icons';
 import { DEFAULT_RESET_XML } from './templates';
+import { OverflowLayout } from './OverflowLayout';
+import { ColorPickerControl, type ColorElementLike, type ColorModelingLike } from './ColorPickerControl';
 
-/** 内核服务的结构化类型（插件按结构消费，不耦合内核内部模块路径） */
 interface ModeService {
   isEditable(): boolean;
 }
 interface I18nLike {
   t(text: string): string;
 }
-interface ModelingLike {
-  setColor(elements: ColorElementLike[], colors: { fill?: string; stroke?: string }): void;
-}
-
-/** 可着色元素结构化类型（colors 为 bioc 显式色，未着色时缺省） */
-interface ColorElementLike {
-  id: string;
-  colors?: { fill?: string; stroke?: string };
-}
-/** 注入器结构化类型（编辑类服务按非严格解析：缺失得 null 而非抛错） */
 interface InjectorLike {
   get<T = unknown>(name: string, strict?: boolean): T;
 }
-
-/** 门面结构化类型（约定服务 dmnjs——Modeler 构造期自注册，Viewer/NavigatedViewer
- *  继承同款；只读形态也能解析到，重置钮的编辑门控挂 commandStack 组不挂门面） */
 interface FacadeLike {
   importXML(xml: string): Promise<{ warnings: string[] }>;
 }
@@ -86,20 +60,13 @@ export interface ToolbarActionSpec {
   showInPreview?: boolean;
 }
 
-/** 插件配置（Modeler 构造项 `dmnToolbar` 键，组件包插件 config 契约） */
+/** 插件配置（Modeler 构造项 `dmnToolbar` 键） */
 export interface ToolbarConfig {
   actions?: ToolbarActionSpec[];
-  /** 重置画布模板：串或工厂（动态 id/版本号）；缺省用插件内置最小标准模板
-   *  （带业务扩展命名空间的宿主应覆盖为自家模板） */
   resetXml?: string | (() => string);
 }
 
-/** 内置缩放步进（与 bpmn 线一致，1.2 倍率） */
 const ZOOM_STEP = 1.2;
-
-/** 取色器回显缺省（未着色字段的占位回显，主题无关）：与提交判定同源——
- *  回显值与缺省相同即"未改"不提交（原生 color input 无"无值"态） */
-const COLOR_DEFAULTS = { fill: '#ffffff', stroke: '#000000' } as const;
 
 export class DmnToolbar {
   static $inject = [
@@ -113,33 +80,14 @@ export class DmnToolbar {
 
   private readonly root: HTMLElement;
   private readonly zoomLabel: HTMLButtonElement;
-  /** 只读实例缺 commandStack/modeling（编辑模块不进注入器），相应组整组不建 */
   private readonly commandStack: CommandStack | null;
-  private readonly modeling: ModelingLike | null;
-  /** 宿主门面（dmnjs）：重置画布经门面 importXML（清命令栈+自动 fit-viewport） */
   private readonly facade: FacadeLike | null;
   private readonly resetXml: string | (() => string) | undefined;
   private readonly undoBtn?: HTMLButtonElement;
   private readonly redoBtn?: HTMLButtonElement;
   private readonly customControls: Array<{ spec: ToolbarActionSpec; el: HTMLElement }> = [];
-  /** 顶层级段落（组/分隔线/宿主控件）的规范序——溢出收纳每轮全量回栏重排 */
-  private readonly sections: HTMLElement[] = [];
-  private readonly moreBtn: HTMLButtonElement;
-  private readonly popup: HTMLElement;
-  private readonly resizeObserver: ResizeObserver;
-  private readonly onViewportResize = (): void => this.reflow();
-  private onDocPointerDown: ((event: MouseEvent) => void) | null = null;
-  /** 内置颜色组状态：选中中的可着色元素与回显代表（首个） */
-  private colorTargets: ColorElementLike[] = [];
-  private colorTarget: ColorElementLike | null = null;
-  private fillColor: string = COLOR_DEFAULTS.fill;
-  private strokeColor: string = COLOR_DEFAULTS.stroke;
-  private colorSetBtn: HTMLButtonElement | null = null;
-  private colorClearBtn: HTMLButtonElement | null = null;
-  private fillColorInput: HTMLInputElement | null = null;
-  private strokeColorInput: HTMLInputElement | null = null;
-  private colorPop: HTMLElement | null = null;
-  private onColorDocDown: ((event: MouseEvent) => void) | null = null;
+  private readonly colorControl: ColorPickerControl | null = null;
+  private readonly overflow: OverflowLayout;
 
   constructor(
     eventBus: EventBus,
@@ -150,7 +98,7 @@ export class DmnToolbar {
     config: ToolbarConfig = {}
   ) {
     this.commandStack = injector.get<CommandStack | null>('commandStack', false);
-    this.modeling = injector.get<ModelingLike | null>('modeling', false);
+    const modeling = injector.get<ColorModelingLike | null>('modeling', false);
     this.facade = injector.get<FacadeLike | null>('dmnjs', false);
     this.resetXml = config.resetXml;
 
@@ -158,24 +106,22 @@ export class DmnToolbar {
     this.root = document.createElement('div');
     this.root.className = 'dmn-toolbar';
 
-    // 宿主动作组（在前）：换组分隔
     let lastGroup: string | null = null;
     for (const spec of config.actions ?? []) {
-      const group = spec.group ?? 'app';
-      if (lastGroup !== null && group !== lastGroup) {
+      const groupName = spec.group ?? 'app';
+      if (lastGroup !== null && groupName !== lastGroup) {
         this.root.appendChild(separator());
       }
-      lastGroup = group;
+      lastGroup = groupName;
       this.root.appendChild(this.buildCustomControl(spec));
     }
 
-    // 内置组（在后）：颜色 → 撤销重做 → 缩放（无转置钮——dmn 无朝向模型）。
-    // 编辑服务缺失的组不建（只读实例仅剩缩放组）
     if (lastGroup !== null) {
       this.root.appendChild(separator());
     }
-    if (this.modeling) {
-      this.root.appendChild(this.buildColorsGroup(t));
+    if (modeling) {
+      this.colorControl = new ColorPickerControl(modeling, t, iconButton);
+      this.root.appendChild(this.colorControl.element);
       this.root.appendChild(separator());
     }
     if (this.commandStack) {
@@ -183,19 +129,13 @@ export class DmnToolbar {
       this.undoBtn = iconButton('undo', t('Undo (Ctrl+Z)'), ICONS.undo, () => this.commandStack!.undo());
       this.redoBtn = iconButton('redo', t('Redo (Ctrl+Shift+Z)'), ICONS.redo, () => this.commandStack!.redo());
       history.append(this.undoBtn, this.redoBtn);
-      // 重置画布（编辑动作，随组 data-edit-only 只读态隐藏）：经门面重导模板——
-      // importXML 清命令栈即不可撤销，2026-11-18 评审裁定直重置无确认；门面
-      // 缺失（宿主自拼 modules 无 dmnjs）则不建钮。编辑门控挂 commandStack 组
-      // 而非门面：Viewer/NavigatedViewer 继承 Modeler 同样注册 dmnjs
       if (this.facade) {
         history.append(iconButton('reset', t('Reset canvas'), ICONS.reset, () => void this.resetCanvas()));
       }
       this.root.appendChild(history);
-      // 撤销重做独立成组，与缩放组以分隔线划界
       this.root.appendChild(separator());
     }
 
-    // 缩放组对只读实例也有意义（NavigatedViewer 导航/Viewer 程序化缩放），不设编辑专属
     const zoom = group('zoom', false);
     this.zoomLabel = document.createElement('button');
     this.zoomLabel.type = 'button';
@@ -210,53 +150,35 @@ export class DmnToolbar {
     );
     this.root.appendChild(zoom);
 
-    this.canvas.getContainer().appendChild(this.root);
+    const container = this.canvas.getContainer();
+    container.appendChild(this.root);
 
-    // —— 溢出收纳（更多）：宽度上限 min(画布½, 视口⅓)，装不下的尾段落弹层收纳 ——
-    this.sections.push(...Array.from(this.root.children) as HTMLElement[]);
-    this.moreBtn = iconButton('more', t('More'), ICONS.more, () => this.togglePopup());
-    this.popup = document.createElement('div');
-    this.popup.className = 'dmn-toolbar-popup';
-    this.popup.hidden = true;
-    this.root.append(this.moreBtn, this.popup);
-    // 画布容器宽度变化（面板让位等宿主布局伸缩）即时重排；observe 起始还自带
-    // 一次回调。视口缩放另挂 window resize——diagram-js 不代挂窗口事件，且部分
-    // 嵌入 webview 停渲下 ResizeObserver 回调不送达（窗口 resize 事件仍派发）
-    this.resizeObserver = new ResizeObserver(() => this.reflow());
-    this.resizeObserver.observe(this.canvas.getContainer());
-    window.addEventListener('resize', this.onViewportResize);
-    // 构造期容器无宽（宿主页布局未就绪/隐藏挂载）时 RO 与窗口事件都不再有后续
-    // 通知，宽度上限会卡在 0——宿主 canvas.resized() 与导入完成各补一次重排兜住
-    eventBus.on('canvas.resized', () => this.reflow());
-    eventBus.on('import.done', () => this.reflow());
+    const sections = Array.from(this.root.children) as HTMLElement[];
+    const moreBtn = iconButton('more', t('More'), ICONS.more, () => {});
+    const popup = document.createElement('div');
+    popup.className = 'dmn-toolbar-popup';
+    popup.hidden = true;
+    this.overflow = new OverflowLayout({ root: this.root, container, sections, moreBtn, popup });
 
+    eventBus.on('canvas.resized', () => this.overflow.scheduleReflow());
+    eventBus.on('import.done', () => this.overflow.scheduleReflow());
     eventBus.on('canvas.viewbox.changed', () => this.syncZoom());
     eventBus.on('commandStack.changed', () => this.syncHistory());
-    // 颜色组回显：选择变化换目标；撤销重做/属性面板改色经 elements.changed 跟随
     eventBus.on('selection.changed', (event: any) => {
-      this.colorTargets = [
-        ...new Map<string, ColorElementLike>(
-          (event.newSelection ?? []).map((e: ColorElementLike): [string, ColorElementLike] => [e.id, e])
-        ).values()
-      ];
-      this.colorTarget = this.colorTargets[0] ?? null;
-      this.syncColors();
+      this.colorControl?.setSelection((event.newSelection ?? []) as ColorElementLike[]);
     });
     eventBus.on('elements.changed', (event: any) => {
-      if (this.colorTarget && event.elements?.some((e: ColorElementLike) => this.colorTargets.includes(e))) {
-        this.syncColors();
-      }
+      this.colorControl?.handleElementsChanged(event.elements as ColorElementLike[] | undefined);
     });
     eventBus.on('mode.changed', () => this.syncMode());
     eventBus.on('diagram.destroy', () => this.destroy());
 
-    this.reflow();
+    this.overflow.reflowNow();
     this.syncZoom();
     this.syncHistory();
     this.syncMode();
   }
 
-  /** 刷新宿主动作激活/可用态与缩放百分比（命令栈/视口/模式变化后由各 sync 汇入） */
   refresh(): void {
     for (const { spec, el } of this.customControls) {
       if (spec.isEnabled) {
@@ -270,81 +192,9 @@ export class DmnToolbar {
   }
 
   destroy(): void {
-    this.resizeObserver.disconnect();
-    window.removeEventListener('resize', this.onViewportResize);
-    this.closePopup();
-    this.closeColorPopup();
+    this.overflow.destroy();
+    this.colorControl?.destroy();
     this.root.remove();
-  }
-
-  /**
-   * 宽度上限重排：上限取 min(画布容器宽 × ½, 视口宽 × ⅓)——常态最多占画布
-   * 一半，小屏（画布≈视口）收敛到屏幕三分之一。全量回栏后按段累加，装不下
-   * 的尾段（连同其紧邻分隔线）移入「更多」弹层；弹层内是同一批 DOM 节点，
-   * 监听器与状态同步原样生效。
-   */
-  private reflow(): void {
-    const containerWidth = this.canvas.getContainer().clientWidth;
-    const cap = Math.floor(Math.min(containerWidth / 2, window.innerWidth / 3));
-    this.root.style.maxWidth = `${cap}px`;
-    this.closePopup();
-    for (const section of this.sections) {
-      this.root.appendChild(section); // 上一轮移入弹层的段落归位（保持规范序）
-    }
-    this.root.append(this.moreBtn, this.popup);
-
-    const style = getComputedStyle(this.root);
-    const gap = parseFloat(style.columnGap) || 6;
-    const padding = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
-    const widths = this.sections.map((section) => section.offsetWidth);
-    const natural = padding + widths.reduce((sum, w) => sum + w, 0) + gap * this.sections.length;
-    if (natural <= cap) {
-      this.moreBtn.style.display = 'none';
-      return;
-    }
-    // 超限：更多钮占位后逐段累加找溢出起点（预留尾随 gap 与钮宽）
-    this.moreBtn.style.display = '';
-    const budget = cap - padding - this.moreBtn.offsetWidth - gap;
-    let used = 0;
-    let firstMoved = this.sections.length;
-    for (let i = 0; i < this.sections.length; i++) {
-      used += widths[i] + gap;
-      if (used > budget) {
-        firstMoved = i;
-        break;
-      }
-    }
-    // 紧邻溢出点的分隔线一并入弹层（主栏不留尾随分隔线）
-    if (firstMoved > 0 && this.sections[firstMoved - 1].classList.contains('dmn-toolbar-sep')) {
-      firstMoved--;
-    }
-    for (let i = firstMoved; i < this.sections.length; i++) {
-      this.popup.appendChild(this.sections[i]);
-    }
-  }
-
-  private togglePopup(): void {
-    if (this.popup.hidden) {
-      this.popup.hidden = false;
-      this.moreBtn.classList.add('dmn-toolbar-btn--active');
-      this.onDocPointerDown = (event: MouseEvent) => {
-        if (!this.popup.contains(event.target as Node) && event.target !== this.moreBtn) {
-          this.closePopup();
-        }
-      };
-      document.addEventListener('mousedown', this.onDocPointerDown);
-    } else {
-      this.closePopup();
-    }
-  }
-
-  private closePopup(): void {
-    if (this.onDocPointerDown) {
-      document.removeEventListener('mousedown', this.onDocPointerDown);
-      this.onDocPointerDown = null;
-    }
-    this.popup.hidden = true;
-    this.moreBtn.classList.remove('dmn-toolbar-btn--active');
   }
 
   private buildCustomControl(spec: ToolbarActionSpec): HTMLElement {
@@ -364,151 +214,6 @@ export class DmnToolbar {
     return btn;
   }
 
-  /** 内置颜色组：设置颜色（按钮 + 填充/描边两行弹框 + 确定）与同组清除颜色
-      钮；选中空时双钮禁用。外点关闭不提交（下次打开按元素现状回显，未确定
-      的选择自然作废）；清除颜色是同组独立钮不入弹框 */
-  private buildColorsGroup(t: (text: string) => string): HTMLElement {
-    const colors = group('colors', true);
-
-    const wrap = document.createElement('span');
-    wrap.className = 'dmn-color-action';
-    this.colorSetBtn = iconButton('set-colors', t('Set color of selected elements'), ICONS.setColor, () => this.toggleColorPopup());
-
-    this.colorPop = document.createElement('div');
-    this.colorPop.className = 'dmn-color-pop';
-    this.colorPop.hidden = true;
-
-    const makeRow = (kind: 'fill' | 'stroke'): HTMLElement => {
-      const row = document.createElement('label');
-      row.className = 'dmn-color-row';
-      const text = document.createElement('span');
-      text.textContent = t(kind === 'fill' ? 'Fill' : 'Stroke');
-      const input = document.createElement('input');
-      input.type = 'color';
-      input.addEventListener('input', () => {
-        if (kind === 'fill') {
-          this.fillColor = input.value;
-        } else {
-          this.strokeColor = input.value;
-        }
-      });
-      if (kind === 'fill') {
-        this.fillColorInput = input;
-      } else {
-        this.strokeColorInput = input;
-      }
-      row.append(text, input);
-      return row;
-    };
-
-    const foot = document.createElement('div');
-    foot.className = 'dmn-color-foot';
-    const ok = document.createElement('button');
-    ok.type = 'button';
-    ok.className = 'dmn-color-ok';
-    ok.textContent = t('OK');
-    ok.addEventListener('click', () => {
-      this.commitColors();
-      this.closeColorPopup();
-    });
-    foot.append(ok);
-
-    this.colorPop.append(makeRow('fill'), makeRow('stroke'), foot);
-    wrap.append(this.colorSetBtn, this.colorPop);
-
-    this.colorClearBtn = iconButton('clear-colors', t('Clear color of selected elements'), ICONS.clearColor, () => this.clearColors());
-    colors.append(wrap, this.colorClearBtn);
-    this.syncColors();
-    return colors;
-  }
-
-  private toggleColorPopup(): void {
-    if (this.colorPop?.hidden) {
-      this.openColorPopup();
-    } else {
-      this.closeColorPopup();
-    }
-  }
-
-  private openColorPopup(): void {
-    if (!this.colorPop || !this.colorSetBtn) {
-      return;
-    }
-    this.syncColors();
-    this.colorPop.hidden = false;
-    this.colorSetBtn.classList.add('dmn-toolbar-btn--active');
-    this.onColorDocDown = (event: MouseEvent) => {
-      if (!this.colorPop!.contains(event.target as Node) && !this.colorSetBtn!.contains(event.target as Node)) {
-        this.closeColorPopup();
-      }
-    };
-    document.addEventListener('mousedown', this.onColorDocDown);
-  }
-
-  private closeColorPopup(): void {
-    if (this.onColorDocDown) {
-      document.removeEventListener('mousedown', this.onColorDocDown);
-      this.onColorDocDown = null;
-    }
-    if (this.colorPop) {
-      this.colorPop.hidden = true;
-    }
-    this.colorSetBtn?.classList.remove('dmn-toolbar-btn--active');
-  }
-
-  /** 回显弹框与双钮可用态：未着色字段回显固定缺省占位 */
-  private syncColors(): void {
-    const colors = this.colorTarget?.colors;
-    this.fillColor = colors?.fill || COLOR_DEFAULTS.fill;
-    this.strokeColor = colors?.stroke || COLOR_DEFAULTS.stroke;
-    if (this.fillColorInput) {
-      this.fillColorInput.value = this.fillColor;
-    }
-    if (this.strokeColorInput) {
-      this.strokeColorInput.value = this.strokeColor;
-    }
-    const empty = this.colorTargets.length === 0;
-    if (this.colorSetBtn) {
-      this.colorSetBtn.disabled = empty;
-    }
-    if (this.colorClearBtn) {
-      this.colorClearBtn.disabled = empty;
-    }
-  }
-
-  /** 确定：只提交被改字段；未改字段仅在代表元素已有显式色时回传保留（多选
-      时按代表现状统一落到全体——ColorHandler 整替语义，混合色被代表值统一
-      是预期行为）。与回显缺省相同的值不提交：既不把占位回显误写成显式色，
-      也不为无变化生成空命令 */
-  private commitColors(): void {
-    if (!this.modeling || this.colorTargets.length === 0) {
-      return;
-    }
-    const explicit = this.colorTarget?.colors ?? {};
-    const colors: { fill?: string; stroke?: string } = {};
-    let changed = false;
-    for (const kind of ['fill', 'stroke'] as const) {
-      const value = kind === 'fill' ? this.fillColor : this.strokeColor;
-      if (value !== (explicit[kind] ?? COLOR_DEFAULTS[kind])) {
-        colors[kind] = value;
-        changed = true;
-      } else if (explicit[kind]) {
-        colors[kind] = explicit[kind];
-      }
-    }
-    if (changed) {
-      this.modeling.setColor(this.colorTargets, colors);
-    }
-  }
-
-  /** 清除：空 colors 整替（ColorHandler 语义=清除回落主题缺省） */
-  private clearColors(): void {
-    if (!this.modeling || this.colorTargets.length === 0) {
-      return;
-    }
-    this.modeling.setColor(this.colorTargets, {});
-  }
-
   private syncZoom(): void {
     this.zoomLabel.textContent = `${Math.round(this.canvas.zoom() * 100)}%`;
   }
@@ -521,9 +226,6 @@ export class DmnToolbar {
     this.redoBtn.disabled = !this.commandStack.canRedo();
   }
 
-  /** 重置画布：重导模板（缺省内置最小模板，宿主可 resetXml 覆盖）。导入失败
-      记 console 不中断会话（与宿主旧自研工具栏 restart 的 catch-log 语义一致）；
-      import.done 后各监听（重排/缩放）自动收敛 */
   private async resetCanvas(): Promise<void> {
     if (!this.facade) {
       return;
@@ -545,8 +247,7 @@ export class DmnToolbar {
       }
       el.classList.toggle('dmn-toolbar-btn--active', spec.isActive?.() === true);
     }
-    // 只读显隐改变段落数量与宽度，重排收纳
-    this.reflow();
+    this.overflow.scheduleReflow();
   }
 }
 

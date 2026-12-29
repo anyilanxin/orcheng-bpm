@@ -21,10 +21,10 @@
  */
 /**
  * 决策表 Sheet 模型派生（DMN 语义树 → table-js 行列结构，纯函数）与
- * 列宽常量、命中策略/内建类型词表、表级几何同步。
- * 版式/交互对齐 orcheng-modeler 的 dmn-js-decision-table 组件层
- * （2026-10-27 用户裁定「参考 orcheng-modeler 改」）。
+ * 列宽常量、命中策略/聚合词表、表级几何同步。
+ * 版式/交互对齐 orcheng-modeler 的 dmn-js-decision-table 组件层。
  */
+export { BUILTIN_TYPES } from '../shared/typeSelect';
 
 /** 列规格（模型派生的列描述；key 供列宽 WeakMap 弱引用） */
 export interface ColSpec {
@@ -58,14 +58,22 @@ export const HIT_POLICIES: Array<{ value: string; label: string; explanation: st
   { value: 'OUTPUT ORDER', label: 'Output order', explanation: 'Return all matches in output priority order' }
 ];
 
-/** 内建类型集（DMN 1.6 §10.3.1） */
-export const BUILTIN_TYPES = [
-  'string', 'boolean', 'number', 'integer', 'long', 'double', 'decimal',
-  'date', 'time', 'date and time', 'days and time duration',
-  'years and months duration', 'Any'
+/** COLLECT 聚合方式（DMN 1.6 §7.2.4） */
+export const COLLECT_AGGREGATIONS: Array<{ value: string; label: string }> = [
+  { value: '', label: 'None' },
+  { value: 'SUM', label: 'SUM' },
+  { value: 'MIN', label: 'MIN' },
+  { value: 'MAX', label: 'MAX' },
+  { value: 'COUNT', label: 'COUNT' }
 ];
 
-/** 模型 → Sheet 行列结构（行号列 + 输入/输出/注记三族，族空补占位列） */
+/** 决策表结构签名（用于区分结构变更与纯文本变更，实现局部重渲） */
+export function structureSignature(table: any): string {
+  const ids = (key: string) => ((table.get(key) ?? []) as any[]).map((x) => x?.id ?? '').join(',');
+  return `${ids('input')}|${ids('output')}|${ids('annotation')}|${ids('rule')}`;
+}
+
+/** 模型 → Sheet 行列结构（行号列 + 输入/输出/注记三族严格对齐，族空补占位列、短数组安全补空槽） */
 export function buildSheetModel(table: any): { colSpecs: ColSpec[]; cols: any[]; rows: any[] } {
   const inputs: any[] = table.get('input') ?? [];
   const outputs: any[] = table.get('output') ?? [];
@@ -97,17 +105,32 @@ export function buildSheetModel(table: any): { colSpecs: ColSpec[]; cols: any[];
 
   const mkCell = (id: string, businessObject: any): any => ({ id, businessObject });
   const rows = rules.map((rule) => {
-    const cells = [
-      mkCell(`cell-rownum-${rule.id}`, null),
-      ...(rule.get('inputEntry') ?? []).map((e: any, i: number) => mkCell(`cell-in-${rule.id}-${i}`, e)),
-      ...(rule.get('outputEntry') ?? []).map((e: any, i: number) => mkCell(`cell-out-${rule.id}-${i}`, e)),
-      ...(rule.get('annotationEntry') ?? []).map((e: any, i: number) => mkCell(`cell-ann-${rule.id}-${i}`, e))
-    ];
-    if (inputs.length === 0) cells.push(mkCell(`cell-in-empty-${rule.id}`, null));
-    if (outputs.length === 0) cells.push(mkCell(`cell-out-empty-${rule.id}`, null));
-    if (annotations.length === 0) cells.push(mkCell(`cell-ann-empty-${rule.id}`, null));
+    const inputEntries: any[] = rule.get('inputEntry') ?? [];
+    const outputEntries: any[] = rule.get('outputEntry') ?? [];
+    const annotationEntries: any[] = rule.get('annotationEntry') ?? [];
+    const cells: any[] = [mkCell(`cell-rownum-${rule.id}`, null)];
+
+    if (inputs.length > 0) {
+      inputs.forEach((_in, i) => cells.push(mkCell(`cell-in-${rule.id}-${i}`, inputEntries[i] ?? null)));
+    } else {
+      cells.push(mkCell(`cell-in-empty-${rule.id}`, null));
+    }
+
+    if (outputs.length > 0) {
+      outputs.forEach((_out, i) => cells.push(mkCell(`cell-out-${rule.id}-${i}`, outputEntries[i] ?? null)));
+    } else {
+      cells.push(mkCell(`cell-out-empty-${rule.id}`, null));
+    }
+
+    if (annotations.length > 0) {
+      annotations.forEach((_ann, i) => cells.push(mkCell(`cell-ann-${rule.id}-${i}`, annotationEntries[i] ?? null)));
+    } else {
+      cells.push(mkCell(`cell-ann-empty-${rule.id}`, null));
+    }
+
     return { id: `row-${rule.id}`, businessObject: rule, cells };
   });
+
   rows.forEach((row) => {
     if (row.cells.length !== cols.length) {
       throw new Error(`row ${row.id} cells ${row.cells.length} != cols ${cols.length}`);
@@ -116,8 +139,7 @@ export function buildSheetModel(table: any): { colSpecs: ColSpec[]; cols: any[];
   return { colSpecs, cols, rows };
 }
 
-/** 表级几何同步：.tjs-table 总宽下限=列宽和（表宽 100% 填满容器——列宽经
- *  vdom/默认值下发，富余空间由固定布局分给各列，超限则 min-width 撑开滚动） */
+/** 表级几何同步：.tjs-table 总宽下限=列宽和 */
 export function syncTableMetrics(container: HTMLElement): void {
   const tableEl = container.querySelector('.tjs-table') as HTMLTableElement | null;
   const row = container.querySelector('.tjs-head-row');

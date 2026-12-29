@@ -127,6 +127,45 @@ export class UpdateModdlePropertiesHandler implements CommandHandler {
   }
 }
 
+/**
+ * 批量嵌套 moddle 属性更新（element.updateModdleBatch）：单条命令原子撤销——
+ * 供决策表列编辑合并保存、表达式切换同步补齐 variable 等跨对象修改使用。
+ */
+export class UpdateModdleBatchHandler implements CommandHandler {
+  execute(context: any): any[] {
+    const { element, updates } = context as {
+      element: any;
+      updates: Array<{ moddleElement: any; properties: Record<string, any> }>;
+      snapshots?: Array<{ moddleElement: any; oldProperties: Record<string, any> }>;
+    };
+    const snapshots: Array<{ moddleElement: any; oldProperties: Record<string, any> }> = [];
+    for (const { moddleElement, properties } of updates) {
+      const oldProperties: Record<string, any> = {};
+      for (const key of Object.keys(properties)) {
+        oldProperties[key] = moddleElement.get(key);
+        moddleElement.set(key, properties[key]);
+      }
+      snapshots.push({ moddleElement, oldProperties });
+    }
+    context.snapshots = snapshots;
+    return [element];
+  }
+
+  revert(context: any): any[] {
+    const { element, snapshots } = context as {
+      element: any;
+      snapshots: Array<{ moddleElement: any; oldProperties: Record<string, any> }>;
+    };
+    for (let i = snapshots.length - 1; i >= 0; i -= 1) {
+      const { moddleElement, oldProperties } = snapshots[i];
+      for (const key of Object.keys(oldProperties)) {
+        moddleElement.set(key, oldProperties[key]);
+      }
+    }
+    return [element];
+  }
+}
+
 /** 名称编辑（注记写 text，其余写 name） */
 export class UpdateLabelHandler implements CommandHandler {
   execute(context: any): any[] {

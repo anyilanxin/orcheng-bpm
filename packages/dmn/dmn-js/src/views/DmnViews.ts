@@ -29,7 +29,9 @@ import type EventBus from 'diagram-js/lib/core/EventBus';
 import type Canvas from 'diagram-js/lib/core/Canvas';
 import type { DmnFactory } from '../factory/DmnFactory';
 import type { DmnModeling } from '../command/DmnModeling';
+import type { DmnMode } from '../mode/DmnMode';
 import type { EditorDeps } from './shared/types';
+import { closeActivePopover } from './shared/popover';
 import { buildOverviewChrome, type OverviewChrome } from './OverviewBar';
 
 const VIEW_CLASS = 'dmn-editor-layer';
@@ -50,7 +52,9 @@ export class DmnViews {
   private currentElement: any = null;
   private chrome: OverviewChrome | null = null;
   private providers: ViewProvider[] = [];
+  private closeCallbacks: Array<() => void> = [];
   private readonly modeling: DmnModeling | null;
+  private readonly dmnMode: DmnMode | null;
 
   constructor(
     private readonly eventBus: EventBus,
@@ -59,10 +63,11 @@ export class DmnViews {
     private readonly dmnI18n: { t(text: string, params?: Record<string, string>): string },
     injector: any
   ) {
-    // 非严格解析：Viewer/NavigatedViewer 只读底座无 modeling（编辑服务不进
-    // 注入器）——三视图提供者在只读形态构造时 ctx.modeling 为 null；只读
-    // 形态角标被预览样式隐藏（不可下钻），null 不会被消费
+    // 非严格解析：Viewer/NavigatedViewer 只读底座无 modeling
     this.modeling = injector.get('modeling', false);
+    this.dmnMode = injector.get('dmnMode', false);
+    this.eventBus.on('import.start', () => this.close());
+    this.eventBus.on('mode.changed', () => this.close());
     this.eventBus.on('dmn.destroy', () => this.teardown());
   }
 
@@ -83,12 +88,18 @@ export class DmnViews {
     if (!provider) {
       return false;
     }
+    const mode = this.dmnMode ? this.dmnMode.get() : (this.modeling ? 'edit' : 'preview');
     provider.open(element, {
+      element,
       views: this,
       factory: this.factory,
-      modeling: this.modeling as DmnModeling,
+      modeling: this.modeling,
       eventBus: this.eventBus,
-      t: (text: string, params?: Record<string, string>) => this.dmnI18n.t(text, params)
+      mode,
+      t: (text: string, params?: Record<string, string>) => this.dmnI18n.t(text, params),
+      onClose: (fn: () => void) => {
+        this.closeCallbacks.push(fn);
+      }
     });
     return true;
   }
@@ -120,6 +131,8 @@ export class DmnViews {
       return;
     }
     const element = this.currentElement;
+    this.runCloseCallbacks();
+    closeActivePopover();
     this.chrome?.destroy();
     this.chrome = null;
     this.layer.remove();
@@ -133,14 +146,24 @@ export class DmnViews {
     layer.className = VIEW_CLASS;
     this.chrome = buildOverviewChrome(() => this.close(), {
       eventBus: this.eventBus,
-      canvas: this.canvas
+      canvas: this.canvas,
+      t: (text: string, params?: Record<string, string>) => this.dmnI18n.t(text, params)
     });
     this.chrome.contentSlot.append(body);
     layer.append(this.chrome.toolbar, this.chrome.bodyRow);
     return layer;
   }
 
+  private runCloseCallbacks(): void {
+    const callbacks = this.closeCallbacks.splice(0, this.closeCallbacks.length);
+    for (const fn of callbacks) {
+      fn();
+    }
+  }
+
   private teardown(): void {
+    this.runCloseCallbacks();
+    closeActivePopover();
     this.chrome?.destroy();
     this.chrome = null;
     this.layer?.remove();

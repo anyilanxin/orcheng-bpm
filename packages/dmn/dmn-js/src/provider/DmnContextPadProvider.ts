@@ -20,23 +20,21 @@
  * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
  */
 /**
- * context pad：DRG 形状上=连线工具/注记/删除（Decision/BKM 另有「切换表达式」
- * 钮——BKM：Literal expression/Empty；Decision：Decision table/Literal
- * expression/Empty，弹框当前项置灰）；连线=删除。连线类型由规则层按拖拽
- * 落点现型裁决（connectionTypeFor），pad 只给通用连线入口。
+ * context pad：预览态返回空条目；DRG 形状上=连线工具/切换表达式/注记（自动连 Association）/删除；
+ * 连线=删除。连线类型由规则层按拖拽落点现型裁决（connectionTypeFor）。
  */
 import type ContextPad from 'diagram-js/lib/features/context-pad/ContextPad';
 import type Modeling from 'diagram-js/lib/features/modeling/Modeling';
-import type Create from 'diagram-js/lib/features/create/Create';
 import type ElementFactory from 'diagram-js/lib/core/ElementFactory';
 import type PopupMenu from 'diagram-js/lib/features/popup-menu/PopupMenu';
 import { DmnElementFactory } from '../factory/DmnElementFactory';
 import { SIZES } from '../meta/ElementTypes';
+import type { DmnMode } from '../mode/DmnMode';
 import { toolEntryHtml } from '../icons/ToolIcons';
 import { EXPRESSION_MENU_ID } from './DmnExpressionMenuProvider';
 
 export class DmnContextPadProvider {
-  static $inject = ['contextPad', 'modeling', 'elementFactory', 'create', 'connect', 'popupMenu', 'dmnI18n'];
+  static $inject = ['contextPad', 'modeling', 'elementFactory', 'autoPlace', 'connect', 'popupMenu', 'dmnI18n', 'dmnMode'];
 
   static readonly PRIORITY = 1000;
 
@@ -44,15 +42,19 @@ export class DmnContextPadProvider {
     contextPad: ContextPad,
     private readonly modeling: Modeling,
     private readonly elementFactory: DmnElementFactory & ElementFactory,
-    private readonly create: Create,
+    private readonly autoPlace: any,
     private readonly connect: any,
     private readonly popupMenu: PopupMenu,
-    private readonly i18n: { t(s: string): string }
+    private readonly i18n: { t(s: string): string },
+    private readonly dmnMode: DmnMode
   ) {
     contextPad.registerProvider(DmnContextPadProvider.PRIORITY, this as never);
   }
 
   getContextPadEntries(element: any): Record<string, unknown> {
+    if (!this.dmnMode.isEditable()) {
+      return {};
+    }
     const t = this.i18n.t.bind(this.i18n);
     const entries: Record<string, unknown> = {};
 
@@ -66,12 +68,13 @@ export class DmnContextPadProvider {
       html: toolEntryHtml('connect'),
       title: t('Connect (requirement type resolved by drop target)'),
       action: {
-        click: (event: Event, _e: unknown) => this.connect.start(event, element),
-        dragstart: (event: Event, _e: unknown) => this.connect.start(event, element)
+        click: (event: Event) => this.connect.start(event, element),
+        dragstart: (event: Event) => this.connect.start(event, element)
       }
     };
 
-    const isExpressionCarrier = element.businessObject?.$type === 'dmn:Decision' ||
+    const isExpressionCarrier =
+      element.businessObject?.$type === 'dmn:Decision' ||
       element.businessObject?.$type === 'dmn:BusinessKnowledgeModel';
     if (isExpressionCarrier) {
       entries.switchExpression = {
@@ -79,33 +82,34 @@ export class DmnContextPadProvider {
         html: toolEntryHtml('wrench'),
         title: t('Switch expression'),
         action: {
-          click: (event: Event, _e: unknown) =>
+          click: (event: Event) =>
             this.popupMenu.open(element, EXPRESSION_MENU_ID, this.menuPosition(event))
         }
       };
     }
 
-    entries.annotate = {
-      group: 'model',
-      html: toolEntryHtml('note'),
-      title: t('Add text annotation'),
-      action: {
-        click: (event: Event) => {
-          const shape = this.elementFactory.createShape({
-            type: 'dmn:TextAnnotation',
-            width: SIZES.ANNOTATION_W,
-            height: SIZES.ANNOTATION_H
-          });
-          this.create.start(event, shape, element);
+    if (element.businessObject?.$type !== 'dmn:TextAnnotation') {
+      entries.annotate = {
+        group: 'model',
+        html: toolEntryHtml('note'),
+        title: t('Add text annotation'),
+        action: {
+          click: () => {
+            const shape = this.elementFactory.createShape({
+              type: 'dmn:TextAnnotation',
+              width: SIZES.ANNOTATION_W,
+              height: SIZES.ANNOTATION_H
+            });
+            this.autoPlace.append(element, shape, { connection: { type: 'dmn:Association' } });
+          }
         }
-      }
-    };
+      };
+    }
 
     entries.delete = this.deleteEntry(element, t('Delete'));
     return entries;
   }
 
-  /** 弹框锚点：触发钮的点击位（基座弹层自动收敛进视口） */
   private menuPosition(event: Event): { x: number; y: number } {
     const e = event as MouseEvent;
     return { x: e.clientX, y: e.clientY };

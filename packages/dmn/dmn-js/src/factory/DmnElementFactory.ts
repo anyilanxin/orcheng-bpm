@@ -26,13 +26,17 @@
  * 不做任何语义联动（那是 DmnUpdater 的事）。DMN 无朝向语义（不感知池道）。
  */
 import ElementFactoryBase from 'diagram-js/lib/core/ElementFactory';
-import { shapeMetaOf, connectionMetaOf, type ShapeTypeMeta, type ConnectionTypeMeta } from '../meta/ElementTypes';
+import type { DmnElementTypes, ShapeTypeMeta, ConnectionTypeMeta } from '../meta/ElementTypes';
+import { createExpression, ensureVariable } from '../meta/ExpressionRegistry';
 import type { DmnFactory } from './DmnFactory';
 
 export class DmnElementFactory extends ElementFactoryBase {
-  static $inject = ['dmnFactory'];
+  static $inject = ['dmnFactory', 'dmnElementTypes'];
 
-  constructor(private readonly dmnFactory: DmnFactory) {
+  constructor(
+    private readonly dmnFactory: DmnFactory,
+    private readonly elementTypes: DmnElementTypes
+  ) {
     super();
   }
 
@@ -50,15 +54,16 @@ export class DmnElementFactory extends ElementFactoryBase {
         ...(attrs.name !== undefined ? { name: attrs.name } : {})
       });
       // palette 建形缺省（用户定规：create knowledge model 落形即可下钻）：
-      // BKM 自带 encapsulatedLogic（Literal 空表达式）——Empty 由 pad 切换
+      // BKM 自带 encapsulatedLogic（Literal 空表达式）与默认 variable——Empty 由 pad 切换
       if (semanticType === 'dmn:BusinessKnowledgeModel') {
         businessObject.set(
           'encapsulatedLogic',
           this.dmnFactory.create<any>({
             $type: 'dmn:FunctionDefinition',
-            body: this.dmnFactory.create<any>({ $type: 'dmn:LiteralExpression', text: '' })
+            body: createExpression(this.dmnFactory, 'dmn:LiteralExpression')
           })
         );
+        businessObject.set('variable', ensureVariable(this.dmnFactory, businessObject));
       }
     }
 
@@ -77,7 +82,7 @@ export class DmnElementFactory extends ElementFactoryBase {
     }
 
     if (type === 'shape') {
-      const meta = semanticType ? shapeMetaOf(semanticType) : null;
+      const meta = semanticType ? this.elementTypes.shapeMetaOf(semanticType) : null;
       if (meta) {
         if (merged.width === undefined) merged.width = meta.width;
         if (merged.height === undefined) merged.height = meta.height;
@@ -89,10 +94,10 @@ export class DmnElementFactory extends ElementFactoryBase {
 
   /** 注册表条目直读（palette/pad 构造默认尺寸用） */
   shapeMeta(type: string): ShapeTypeMeta | null {
-    return shapeMetaOf(type);
+    return this.elementTypes.shapeMetaOf(type);
   }
 
   connectionMeta(type: string): ConnectionTypeMeta | null {
-    return connectionMetaOf(type);
+    return this.elementTypes.connectionMetaOf(type);
   }
 }

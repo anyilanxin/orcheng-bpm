@@ -28,6 +28,7 @@
  */
 import { Ids } from 'ids';
 import type { DmnModdle } from '../meta/DmnModdle';
+import { requirementRefProperty } from '../meta/RequirementSpec';
 
 export class DmnFactory {
   static $inject = ['dmnIds', 'dmnModdle'];
@@ -70,11 +71,12 @@ export class DmnFactory {
     return bo;
   }
 
-  createDefinitions(targetNamespace: string): any {
+  createDefinitions(namespace: string, name = 'DRD'): any {
     const dmnDI = this.create<any>({ $type: 'dmndi:DMNDI', diagrams: [] });
     return this.create<any>({
       $type: 'dmn:Definitions',
-      targetNamespace: targetNamespace || 'http://anyilanxin.com/orcheng/schema/dmn',
+      name: name || 'DRD',
+      namespace: namespace || 'http://anyilanxin.com/orcheng/schema/dmn',
       drgElement: [],
       artifact: [],
       dmnDI
@@ -98,22 +100,14 @@ export class DmnFactory {
 
   /**
    * 需求连线（target 侧持有、引用指 source，见 DmnUpdater 挂接不变量）。
-   * 引用字段按连线类型与源端类型裁决（描述符属性全集）：
-   * - InformationRequirement：requiredDecision | requiredInput
-   * - KnowledgeRequirement：requiredKnowledge
-   * - AuthorityRequirement：requiredAuthority（规则层约束源端为 KnowledgeSource/DS）
+   * 引用字段统一经 RequirementSpec 按 (连线类型, 源端类型) 精确裁决。
    */
   createRequirement(type: string, source: any): any {
-    const ref = this.createReference(source);
-    const attrs: Record<string, unknown> =
-      type === 'dmn:InformationRequirement'
-        ? source?.$type === 'dmn:InputData'
-          ? { requiredInput: ref }
-          : { requiredDecision: ref }
-        : type === 'dmn:KnowledgeRequirement'
-          ? { requiredKnowledge: ref }
-          : { requiredAuthority: ref };
-    return this.create<any>({ $type: type, ...attrs });
+    const refProp = requirementRefProperty(type, source?.$type);
+    if (!refProp) {
+      throw new Error(`非法需求连线组合：${source?.$type} → ${type}`);
+    }
+    return this.create<any>({ $type: type, [refProp]: this.createReference(source) });
   }
 
   createTextAnnotation(attrs: Record<string, unknown> = {}): any {

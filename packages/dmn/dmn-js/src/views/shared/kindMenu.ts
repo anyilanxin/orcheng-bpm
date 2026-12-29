@@ -7,7 +7,7 @@
  * under the terms of the GNU General Public License version 2 only, as
  * published by the Free Software Foundation.  The copyright holder designates
  * this particular file as subject to the "Classpath" exception as provided
- * in the LICENSE file that accompanied this code.
+ * in the LICENSE file and licenses/ directory that accompany this code.
  *
  * This code is distributed in the hope that it will be useful, but WITHOUT
  * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
@@ -15,58 +15,45 @@
  * version 2 for more details (a copy is included in the licenses/ directory
  * that accompanied this work).
  */
-/** 形态切换菜单（LE/boxed 共用）：简单下拉浮层，当前形态置灰，Escape/外点关闭 */
+/** 形态切换菜单（LE/boxed 共用）：消费 ExpressionRegistry + PopoverController */
 import { el } from './dom';
+import { openPopover } from './popover';
+import {
+  EXPRESSION_KINDS,
+  expressionLabelOf,
+  type ExpressionKind
+} from '../../meta/ExpressionRegistry';
 
-const KINDS: ReadonlyArray<{ kind: string; label: string }> = [
-  { kind: 'dmn:DecisionTable', label: 'Decision Table' },
-  { kind: 'dmn:LiteralExpression', label: 'Literal Expression' },
-  { kind: 'dmn:Context', label: 'Context' },
-  { kind: 'dmn:List', label: 'List' },
-  { kind: 'dmn:Invocation', label: 'Invocation' },
-  { kind: 'dmn:Relation', label: 'Relation' }
-];
-
-function kindMenu(current: string, onPick: (kind: string) => void): HTMLElement {
+function kindMenu(
+  current: string,
+  onPick: (kind: ExpressionKind) => void,
+  t?: (text: string) => string
+): HTMLElement {
   const wrap = el('div', 'dmn-kind-menu');
-  for (const o of KINDS) {
-    const item = el('button', 'dmn-kind-item', o.label);
-    if (o.kind === current) item.setAttribute('disabled', '');
-    item.addEventListener('click', () => onPick(o.kind));
+  for (const meta of EXPRESSION_KINDS) {
+    const label = t ? t(meta.label) : meta.label;
+    const item = el('button', 'dmn-kind-item', label);
+    item.setAttribute('type', 'button');
+    if (meta.kind === current) item.setAttribute('disabled', '');
+    item.addEventListener('click', () => onPick(meta.kind));
     wrap.append(item);
   }
   return wrap;
 }
 
-/** 点击形态标签弹出切换菜单（简单定位浮层；Escape/外点关闭） */
-export function openKindMenu(anchor: HTMLElement, current: string, onPick: (kind: string) => void): void {
-  const existing = document.querySelector('.dmn-kind-menu');
-  existing?.remove();
+/** 点击形态标签弹出切换菜单（统一浮层控制器：Escape/外点关闭、防溢出、无泄漏） */
+export function openKindMenu(
+  anchor: HTMLElement,
+  current: string,
+  onPick: (kind: ExpressionKind) => void,
+  t?: (text: string) => string
+): void {
+  let close: () => void = () => {};
   const menu = kindMenu(current, (kind) => {
-    menu.remove();
+    close();
     onPick(kind);
-  });
-  const rect = anchor.getBoundingClientRect();
-  menu.style.position = 'fixed';
-  menu.style.left = `${rect.left}px`;
-  menu.style.top = `${rect.bottom + 4}px`;
-  document.body.append(menu);
-  const onDoc = (e: MouseEvent) => {
-    if (!menu.contains(e.target as Node) && e.target !== anchor) {
-      menu.remove();
-      document.removeEventListener('mousedown', onDoc);
-      document.removeEventListener('keydown', onKey);
-    }
-  };
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      menu.remove();
-      document.removeEventListener('mousedown', onDoc);
-      document.removeEventListener('keydown', onKey);
-    }
-  };
-  document.addEventListener('mousedown', onDoc);
-  document.addEventListener('keydown', onKey);
+  }, t);
+  close = openPopover(menu, anchor);
 }
 
 // ---- 形态标签文案 ----
@@ -75,11 +62,5 @@ export function logicKind(expr: any): string {
 }
 
 export function kindLabel(kind: string): string {
-  return kind === 'dmn:DecisionTable' ? 'Decision Table'
-    : kind === 'dmn:LiteralExpression' ? 'Literal Expression'
-      : kind === 'dmn:Context' ? 'Context'
-        : kind === 'dmn:List' ? 'List'
-          : kind === 'dmn:Invocation' ? 'Invocation'
-            : kind === 'dmn:Relation' ? 'Relation'
-              : kind || 'Empty';
+  return expressionLabelOf(kind) || 'Empty';
 }

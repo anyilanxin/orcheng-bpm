@@ -136,7 +136,10 @@ export class DmnDiSync {
 
   private createPlaneDiagram(hostBo: any): any {
     const diagram = this.factory.createDiagram({ dmnElementRef: hostBo });
-    const dmnDI = (this.state.definitions.dmnDI ??= { $type: 'dmndi:DMNDI', diagrams: [] });
+    const dmnDI = (this.state.definitions.dmnDI ??= this.factory.create<any>({
+      $type: 'dmndi:DMNDI',
+      diagrams: []
+    }));
     (dmnDI.diagrams ??= []).push(diagram);
     return diagram;
   }

@@ -21,14 +21,30 @@
  */
 /**
  * DMN 建模门面：diagram-js Modeling 特化——形状/连线几何命令走基座，
- * 语义命令（属性/列表/子句）注册自有 handler。
+ * 语义命令（属性/批量/列表/重排/子句）注册自有 handler。
  */
 import Modeling from 'diagram-js/lib/features/modeling/Modeling';
-import { UpdatePropertiesHandler, UpdateModdlePropertiesHandler, UpdateLabelHandler } from './DmnUpdateHandlers';
-import { ListAddHandler, ListRemoveHandler, ClauseAddHandler, ClauseRemoveHandler } from './DmnListHandlers';
+import {
+  UpdatePropertiesHandler,
+  UpdateModdlePropertiesHandler,
+  UpdateModdleBatchHandler,
+  UpdateLabelHandler
+} from './DmnUpdateHandlers';
+import {
+  ListAddHandler,
+  ListRemoveHandler,
+  ListMoveHandler,
+  ClauseAddHandler,
+  ClauseRemoveHandler
+} from './DmnListHandlers';
 import { SetColorHandler, type DmnElementColors } from './SetColorHandler';
 import type { DmnFactory } from '../factory/DmnFactory';
 import type { BkmExpressionMode } from '../meta/ElementTypes';
+import {
+  createExpression,
+  ensureVariable,
+  type ExpressionKind
+} from '../meta/ExpressionRegistry';
 
 export class DmnModeling extends Modeling {
   static $inject = ['eventBus', 'elementFactory', 'commandStack', 'dmnFactory'];
@@ -42,9 +58,11 @@ export class DmnModeling extends Modeling {
     super(eventBus, elementFactory, commandStack);
     commandStack.registerHandler('properties.update', UpdatePropertiesHandler as any);
     commandStack.registerHandler('element.updateModdleProperties', UpdateModdlePropertiesHandler as any);
+    commandStack.registerHandler('element.updateModdleBatch', UpdateModdleBatchHandler as any);
     commandStack.registerHandler('label.update', UpdateLabelHandler as any);
     commandStack.registerHandler('dmn.list.add', ListAddHandler as any);
     commandStack.registerHandler('dmn.list.remove', ListRemoveHandler as any);
+    commandStack.registerHandler('dmn.list.move', ListMoveHandler as any);
     commandStack.registerHandler('dmn.table.clause.add', ClauseAddHandler as any);
     commandStack.registerHandler('dmn.table.clause.remove', ClauseRemoveHandler as any);
     commandStack.registerHandler('element.setColor', SetColorHandler as any);
@@ -56,6 +74,17 @@ export class DmnModeling extends Modeling {
 
   updateModdleProperties(element: any, moddleElement: any, properties: Record<string, any>): void {
     this.commandStack.execute('element.updateModdleProperties', { element, moddleElement, properties });
+  }
+
+  /** 单命令原子更新多个 moddle 节点属性 */
+  updateModdleBatch(
+    element: any,
+    updates: Array<{ moddleElement: any; properties: Record<string, any> }>
+  ): void {
+    if (!updates.length) {
+      return;
+    }
+    this.commandStack.execute('element.updateModdleBatch', { element, updates });
   }
 
   updateLabel(element: any, text: string): void {
@@ -81,9 +110,13 @@ export class DmnModeling extends Modeling {
     this.commandStack.execute('dmn.list.remove', { element, moddleElement, property, item });
   }
 
+  listMove(element: any, moddleElement: any, property: string, fromIndex: number, toIndex: number): void {
+    this.commandStack.execute('dmn.list.move', { element, moddleElement, property, fromIndex, toIndex });
+  }
+
   clauseAdd(
     element: any,
-    context: { table: any; property: string; entryProperty: string; clause: any; createEntry: () => any }
+    context: { table: any; property: string; entryProperty: string; clause: any; createEntry: () => any; index?: number }
   ): void {
     this.commandStack.execute('dmn.table.clause.add', { element, ...context });
   }
@@ -96,46 +129,53 @@ export class DmnModeling extends Modeling {
   }
 
   /**
-   * BKM 表达式模式切换（用户定规 2026-10-26：Literal expression ⇄ Empty，
-   * Empty=无下钻角标）：Literal 建 encapsulatedLogic（FunctionDefinition 包
-   * LiteralExpression 空文本——DMN 1.3 引用盒之外的本地子树，无 id 引用），
-   * Empty 置 undefined（moddle set 语义=删键）。经 updateModdleProperties
-   * 命令入栈（撤销/重做对称，elements.changed 令角标重算）。
+   * BKM 表达式模式切换（Literal expression ⇄ Empty，Empty=无下钻角标）：
+   * 切 Literal 时原子创建 encapsulatedLogic（FunctionDefinition 包 LiteralExpression）
+   * 并确保 bo.variable 存在（引擎读取 BKM 变量契约）；Empty 置 undefined。
    */
   switchBkmExpression(element: any, mode: BkmExpressionMode): void {
     const bo = element.businessObject;
-    const value =
-      mode === 'literal'
-        ? this.dmnFactory.create<any>({
-            $type: 'dmn:FunctionDefinition',
-            body: this.dmnFactory.create<any>({ $type: 'dmn:LiteralExpression', text: '' })
-          })
-        : undefined;
-    this.commandStack.execute('element.updateModdleProperties', {
-      element,
-      moddleElement: bo,
-      properties: { encapsulatedLogic: value }
-    });
+    if (mode === 'literal') {
+      const value = this.dmnFactory.create<any>({
+        $type: 'dmn:FunctionDefinition',
+        body: createExpression(this.dmnFactory, 'dmn:LiteralExpression')
+      });
+      const properties: Record<string, any> = { encapsulatedLogic: value };
+      if (!bo.get?.('variable') && !bo.variable) {
+        properties.variable = ensureVariable(this.dmnFactory, bo);
+      }
+      this.updateModdleBatch(element, [{ moddleElement: bo, properties }]);
+      return;
+    }
+    this.updateModdleProperties(element, bo, { encapsulatedLogic: undefined });
   }
 
   /**
-   * Decision 表达式模式切换（用户定规 2026-10-27：Decision table / Literal
-   * expression / Empty 三态，Empty=无下钻角标）：决策表/字面建 decisionLogic
-   * 对应形态，Empty 置 undefined（moddle set 语义=删键）。经
-   * updateModdleProperties 命令入栈（撤销/重做对称，elements.changed 令角标重算）。
+   * Decision 逻辑切换（消费 ExpressionRegistry 统一创建全部六类表达式或置空）：
+   * 切 dmn:LiteralExpression 时原子确保 bo.variable 存在。
    */
-  switchDecisionExpression(element: any, mode: 'table' | 'literal' | 'empty'): void {
+  switchDecisionLogic(element: any, kind: ExpressionKind | 'empty'): void {
     const bo = element.businessObject;
-    const value =
+    if (kind === 'empty') {
+      this.updateModdleProperties(element, bo, { decisionLogic: undefined });
+      return;
+    }
+    const value = createExpression(this.dmnFactory, kind);
+    const properties: Record<string, any> = { decisionLogic: value };
+    if (kind === 'dmn:LiteralExpression' && !bo.get?.('variable') && !bo.variable) {
+      properties.variable = ensureVariable(this.dmnFactory, bo);
+    }
+    this.updateModdleBatch(element, [{ moddleElement: bo, properties }]);
+  }
+
+  /** Decision 表达式模式切换（保留旧签名，委托 switchDecisionLogic） */
+  switchDecisionExpression(element: any, mode: 'table' | 'literal' | 'empty'): void {
+    const kind: ExpressionKind | 'empty' =
       mode === 'table'
-        ? this.dmnFactory.create<any>({ $type: 'dmn:DecisionTable', hitPolicy: 'UNIQUE' })
+        ? 'dmn:DecisionTable'
         : mode === 'literal'
-          ? this.dmnFactory.create<any>({ $type: 'dmn:LiteralExpression', text: '' })
-          : undefined;
-    this.commandStack.execute('element.updateModdleProperties', {
-      element,
-      moddleElement: bo,
-      properties: { decisionLogic: value }
-    });
+          ? 'dmn:LiteralExpression'
+          : 'empty';
+    this.switchDecisionLogic(element, kind);
   }
 }

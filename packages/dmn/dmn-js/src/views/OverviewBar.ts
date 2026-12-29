@@ -19,9 +19,7 @@
  * 下钻视图顶部概览工具条（样式对齐 orcheng-modeler，逻辑自研）：
  * - Edit DRD：返回 DRD 画布（onEditDrd 回调，由 DmnViews.close 承担）
  * - Open overview：左缘折叠面板（默认宽 300，拖宽 150–650，× 关闭），
- *   内容为主画布 SVG 的静态快照（克隆即只读，改图后 150ms 防抖重拍）。
- * 不实例化第二个查看器——modules.ts 依赖图不可触达 Viewer.ts
- * （Viewer extends Modeler 顶层求值，经 Modeler→modules 会成循环崩点）。
+ *   内容为主画布 SVG 的静态快照（克隆即只读并剥离重复 id，改图后 150ms 防抖重拍）。
  */
 import type EventBus from 'diagram-js/lib/core/EventBus';
 import type Canvas from 'diagram-js/lib/core/Canvas';
@@ -40,11 +38,19 @@ export interface OverviewChrome {
 
 export function buildOverviewChrome(
   onEditDrd: () => void,
-  deps: { eventBus: EventBus; canvas: Canvas }
+  deps: {
+    eventBus: EventBus;
+    canvas: Canvas;
+    t: (text: string, params?: Record<string, string>) => string;
+  }
 ): OverviewChrome {
+  const { t } = deps;
   let width = DEFAULT_WIDTH;
   let open = false;
+  let destroyed = false;
   let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+  let rafId: number | null = null;
+  let dragAc: AbortController | null = null;
 
   // ---- 工具条 ----
   const toolbar = document.createElement('div');
@@ -52,8 +58,8 @@ export function buildOverviewChrome(
   const editDrd = document.createElement('button');
   editDrd.type = 'button';
   editDrd.className = 'dmn-overview-edit-drd';
-  editDrd.title = 'Switch back to DRD view';
-  editDrd.textContent = 'Edit DRD';
+  editDrd.title = t('Switch back to DRD view');
+  editDrd.textContent = t('Edit DRD');
   editDrd.addEventListener('click', onEditDrd);
   const toggle = document.createElement('button');
   toggle.type = 'button';
@@ -69,7 +75,7 @@ export function buildOverviewChrome(
   resizeHandle.className = 'dmn-overview-resize-handle';
   const close = document.createElement('div');
   close.className = 'dmn-overview-close';
-  close.title = 'Close overview';
+  close.title = t('Close overview');
   close.textContent = '×';
   const viewer = document.createElement('div');
   viewer.className = 'dmn-overview-viewer';
@@ -78,7 +84,7 @@ export function buildOverviewChrome(
   contentSlot.className = 'dmn-editor-content';
   bodyRow.append(panel, contentSlot);
 
-  // ---- 快照小图：克隆主画布 SVG（只读静态渲染） ----
+  // ---- 快照小图：克隆主画布 SVG（只读静态渲染，移除重复 id） ----
   const renderMini = (): void => {
     viewer.textContent = '';
     const svg = (deps.canvas.getContainer() as HTMLElement).querySelector(':scope > svg');
@@ -86,13 +92,21 @@ export function buildOverviewChrome(
       return;
     }
     const clone = svg.cloneNode(true) as SVGSVGElement;
+    clone.removeAttribute('id');
+    clone.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
     clone.removeAttribute('width');
     clone.removeAttribute('height');
     clone.style.width = '100%';
     clone.style.height = '100%';
     viewer.append(clone);
-    // 挂载后量内容包围盒，全图适配（带 20px 呼吸边）
-    requestAnimationFrame(() => {
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+    }
+    rafId = requestAnimationFrame(() => {
+      rafId = null;
+      if (destroyed || !clone.isConnected) {
+        return;
+      }
       const bb = clone.getBBox();
       if (!bb.width || !bb.height) {
         return;
@@ -103,8 +117,8 @@ export function buildOverviewChrome(
   };
 
   const updateToggle = (): void => {
-    toggle.textContent = open ? 'Close overview' : 'Open overview';
-    toggle.title = open ? 'Close DRD overview' : 'Open DRD overview';
+    toggle.textContent = t(open ? 'Close overview' : 'Open overview');
+    toggle.title = t(open ? 'Close DRD overview' : 'Open DRD overview');
   };
   const openPanel = (): void => {
     if (open) {
@@ -129,9 +143,12 @@ export function buildOverviewChrome(
   toggle.addEventListener('click', () => (open ? closePanel() : openPanel()));
   close.addEventListener('click', closePanel);
 
-  // ---- 拖宽（右缘手柄，150–650） ----
+  // ---- 拖宽（右缘手柄，150–650；AbortController 保证销毁时释放监听） ----
   resizeHandle.addEventListener('mousedown', (event) => {
     event.preventDefault();
+    dragAc?.abort();
+    const ac = new AbortController();
+    dragAc = ac;
     const startX = event.clientX;
     const startWidth = width;
     const onMove = (moveEvent: MouseEvent): void => {
@@ -139,12 +156,14 @@ export function buildOverviewChrome(
       panel.style.width = `${width}px`;
     };
     const onUp = (): void => {
-      document.removeEventListener('mousemove', onMove);
-      document.removeEventListener('mouseup', onUp);
+      ac.abort();
+      if (dragAc === ac) {
+        dragAc = null;
+      }
       panel.classList.remove('resizing');
     };
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onUp);
+    document.addEventListener('mousemove', onMove, { signal: ac.signal });
+    document.addEventListener('mouseup', onUp, { signal: ac.signal });
     panel.classList.add('resizing');
   });
 
@@ -158,7 +177,9 @@ export function buildOverviewChrome(
     }
     refreshTimer = setTimeout(() => {
       refreshTimer = null;
-      renderMini();
+      if (!destroyed) {
+        renderMini();
+      }
     }, REFRESH_DEBOUNCE);
   };
   deps.eventBus.on('commandStack.changed', onCommandsChanged);
@@ -169,6 +190,13 @@ export function buildOverviewChrome(
     bodyRow,
     contentSlot,
     destroy(): void {
+      destroyed = true;
+      dragAc?.abort();
+      dragAc = null;
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
       if (refreshTimer) {
         clearTimeout(refreshTimer);
         refreshTimer = null;

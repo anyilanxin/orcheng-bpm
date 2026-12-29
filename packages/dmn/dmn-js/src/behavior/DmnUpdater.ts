@@ -25,6 +25,7 @@
  * 服务名 dmnUpdater 与导出类名不变（宿主契约），2026-10-29 T4 拆分。
  */
 import type EventBus from 'diagram-js/lib/core/EventBus';
+import type ElementRegistry from 'diagram-js/lib/core/ElementRegistry';
 import type { DmnFactory } from '../factory/DmnFactory';
 import type { DmnDocumentState } from '../xml/DocumentState';
 import { DmnDiSync } from './updater/DiSync';
@@ -32,7 +33,7 @@ import { DmnAdoption } from './updater/Adoption';
 import { DmnServiceReconcile } from './updater/Reconcile';
 
 export class DmnUpdater {
-  static $inject = ['eventBus', 'dmnFactory', 'dmnDocumentState', 'canvas'];
+  static $inject = ['eventBus', 'dmnFactory', 'dmnDocumentState', 'elementRegistry'];
 
   private readonly diSync: DmnDiSync;
   private readonly adoption: DmnAdoption;
@@ -42,10 +43,10 @@ export class DmnUpdater {
     eventBus: EventBus,
     private readonly factory: DmnFactory,
     state: DmnDocumentState,
-    canvas: any
+    elementRegistry: ElementRegistry
   ) {
     this.diSync = new DmnDiSync(factory, state);
-    this.reconcile = new DmnServiceReconcile(factory, state, canvas);
+    this.reconcile = new DmnServiceReconcile(factory, state, elementRegistry);
     this.adoption = new DmnAdoption(factory, state, this.diSync);
 
     // 命令栈相位事件=commandStack.<命令>.<相位>（diagram-js 15 一律带
@@ -62,6 +63,7 @@ export class DmnUpdater {
     eventBus.on('commandStack.connection.create.executed', (event: any) => this.adoption.wireConnection(event.context));
     eventBus.on('commandStack.connection.create.reverted', (event: any) => this.adoption.unwireConnection(event.context.connection));
     eventBus.on('commandStack.connection.reconnect.executed', (event: any) => this.adoption.rewire(event));
+    eventBus.on('commandStack.connection.reconnect.reverted', (event: any) => this.adoption.rewire(event));
     // 删除走 shape.delete/connection.delete 而非 elements.delete：级联删除的
     // 进出连线只以嵌套 connection.delete 出现（elements.delete.context.elements
     // 不含级联件），且 revert 对称逐件派发——撤销删除的语义回挂在同通道闭环。
@@ -87,7 +89,9 @@ export class DmnUpdater {
     });
     eventBus.on('elements.changed', (event: any) => {
       this.diSync.syncElements(event.elements);
-      this.reconcile.reconcile();
+      if (this.reconcile.shouldReconcile(event.elements)) {
+        this.reconcile.reconcile();
+      }
     });
   }
 }

@@ -20,7 +20,7 @@
  * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
  */
 /**
- * 语义集合列表命令（dmn.list.add/remove）：数组属性的可撤销 splice——
+ * 语义集合列表命令（dmn.list.add / remove / move）：数组属性的可撤销操作——
  * 决策表 rule、Context entry、List elements、Relation row 等表达式编辑器
  * 全部经此（不直接改数组：绕过命令栈不可撤销）。
  */
@@ -34,17 +34,16 @@ export class ListAddHandler implements CommandHandler {
       throw new Error(`dmn.list.add：属性 ${property} 非数组`);
     }
     const at = index ?? list.length;
-    context.removedItems = list.slice(at);
+    context.insertIndex = at;
     list.splice(at, 0, item);
     moddleElement.set(property, list);
     return [element];
   }
 
   revert(context: any): any[] {
-    const { element, moddleElement, property, index } = context;
+    const { element, moddleElement, property, insertIndex } = context;
     const list = moddleElement.get(property) ?? [];
-    const at = index ?? list.length - 1;
-    list.splice(at, list.length - at, ...context.removedItems);
+    list.splice(insertIndex, 1);
     moddleElement.set(property, list);
     return [element];
   }
@@ -74,35 +73,79 @@ export class ListRemoveHandler implements CommandHandler {
   }
 }
 
-/**
- * 决策表子句命令（dmn.table.clause.add/remove）：子句与行内条目**成对**
- * （规范 §8.2.14）——加/删一列必须同步全体规则的对应条目，单命令保证原子
- * 撤销（拆两条命令撤销中间态=条目与子句错位）。
- */
-export class ClauseAddHandler implements CommandHandler {
+/** 列表元素重排（dmn.list.move）：可撤销地将 fromIndex 项移动到 toIndex */
+export class ListMoveHandler implements CommandHandler {
   execute(context: any): any[] {
-    const { element, table, property, entryProperty, clause, createEntry } = context;
-    const clauses = table.get(property) ?? [];
-    clauses.push(clause);
-    table.set(property, clauses);
-    // 全规则铺空条目（与子句成对）
-    for (const rule of table.get('rule') ?? []) {
-      const entries = rule.get(entryProperty) ?? [];
-      entries.push(createEntry());
-      rule.set(entryProperty, entries);
+    const { element, moddleElement, property, fromIndex, toIndex } = context;
+    const list = moddleElement.get(property) ?? [];
+    if (!Array.isArray(list)) {
+      throw new Error(`dmn.list.move：属性 ${property} 非数组`);
     }
+    if (
+      fromIndex < 0 ||
+      fromIndex >= list.length ||
+      toIndex < 0 ||
+      toIndex >= list.length
+    ) {
+      throw new Error(`dmn.list.move：索引越界 from=${fromIndex} to=${toIndex} len=${list.length}`);
+    }
+    if (fromIndex === toIndex) {
+      return [element];
+    }
+    const [item] = list.splice(fromIndex, 1);
+    list.splice(toIndex, 0, item);
+    moddleElement.set(property, list);
     return [element];
   }
 
   revert(context: any): any[] {
-    const { element, table, property, entryProperty, index } = context;
-    void index;
+    const { element, moddleElement, property, fromIndex, toIndex } = context;
+    if (fromIndex === toIndex) {
+      return [element];
+    }
+    const list = moddleElement.get(property) ?? [];
+    const [item] = list.splice(toIndex, 1);
+    list.splice(fromIndex, 0, item);
+    moddleElement.set(property, list);
+    return [element];
+  }
+}
+
+/**
+ * 决策表子句命令（dmn.table.clause.add/remove）：子句与行内条目**成对**
+ * （规范 §8.2.14）——加/删一列必须同步全体规则的对应条目，单命令保证原子
+ * 撤销（拆两条命令撤销中间态=条目与子句错位）。支持指定 index 且 redo 复用
+ * context.createdEntries（保证撤销/重做对象身份稳定）。
+ */
+export class ClauseAddHandler implements CommandHandler {
+  execute(context: any): any[] {
+    const { element, table, property, entryProperty, clause, createEntry, index } = context;
     const clauses = table.get(property) ?? [];
-    clauses.pop();
+    const at = index ?? clauses.length;
+    context.insertIndex = at;
+    clauses.splice(at, 0, clause);
+    table.set(property, clauses);
+
+    const rules = table.get('rule') ?? [];
+    if (!context.createdEntries) {
+      context.createdEntries = rules.map(() => createEntry());
+    }
+    rules.forEach((rule: any, i: number) => {
+      const entries = rule.get(entryProperty) ?? [];
+      entries.splice(at, 0, context.createdEntries[i]);
+      rule.set(entryProperty, entries);
+    });
+    return [element];
+  }
+
+  revert(context: any): any[] {
+    const { element, table, property, entryProperty, insertIndex } = context;
+    const clauses = table.get(property) ?? [];
+    clauses.splice(insertIndex, 1);
     table.set(property, clauses);
     for (const rule of table.get('rule') ?? []) {
       const entries = rule.get(entryProperty) ?? [];
-      entries.pop();
+      entries.splice(insertIndex, 1);
       rule.set(entryProperty, entries);
     }
     return [element];

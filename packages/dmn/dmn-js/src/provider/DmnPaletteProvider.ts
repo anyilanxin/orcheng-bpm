@@ -20,27 +20,27 @@
  * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
  */
 /**
- * palette 条目源（用户定规 2026-10-26）：抓手 / 套索两工具 + 创建决策 /
- * 输入数据 / 知识源 / 业务知识模型四 DRG 形状（顺序即面板序）。图标与
- * BPMN 线同款条目结构（分组头「DRG 元素」+ drag 语义）。
+ * palette 条目源（用户定规 2026-10-26）：抓手 / 套索两工具 + 按 dmnElementTypes
+ * 注册表驱动创建 DRG 形状（顺序由 order 权重决定）。预览态返回空条目。
  */
 import type Palette from 'diagram-js/lib/features/palette/Palette';
 import type PaletteProvider from 'diagram-js/lib/features/palette/PaletteProvider';
 import type Create from 'diagram-js/lib/features/create/Create';
 import type ElementFactory from 'diagram-js/lib/core/ElementFactory';
 import type { DmnElementFactory } from '../factory/DmnElementFactory';
+import { metaId, type DmnElementTypes } from '../meta/ElementTypes';
+import type { DmnMode } from '../mode/DmnMode';
 import { toolEntryHtml, type ToolIconName } from '../icons/ToolIcons';
 
-/** palette 定规四形状（顺序=面板序：Decision → InputData → KS → BKM；图标=用户资产 dmnicons 定名） */
-const CREATE_ENTRIES: Array<{ type: string; label: string; icon: ToolIconName }> = [
-  { type: 'dmn:Decision', label: 'Create decision', icon: 'decision' },
-  { type: 'dmn:InputData', label: 'Create input data', icon: 'input-data' },
-  { type: 'dmn:KnowledgeSource', label: 'Create knowledge source', icon: 'knowledge-source' },
-  { type: 'dmn:BusinessKnowledgeModel', label: 'Create business knowledge model', icon: 'business-knowledge' }
-];
+const ICON_BY_TYPE: Record<string, ToolIconName> = {
+  'dmn:Decision': 'decision',
+  'dmn:InputData': 'input-data',
+  'dmn:KnowledgeSource': 'knowledge-source',
+  'dmn:BusinessKnowledgeModel': 'business-knowledge'
+};
 
 export class DmnPaletteProvider implements PaletteProvider {
-  static $inject = ['palette', 'create', 'elementFactory', 'dmnI18n', 'handTool', 'lassoTool'];
+  static $inject = ['palette', 'create', 'elementFactory', 'dmnI18n', 'handTool', 'lassoTool', 'dmnMode', 'dmnElementTypes'];
 
   static readonly PRIORITY = 1000;
 
@@ -50,17 +50,18 @@ export class DmnPaletteProvider implements PaletteProvider {
     private readonly elementFactory: DmnElementFactory & ElementFactory,
     private readonly i18n: { t(s: string): string },
     private readonly handTool: any,
-    private readonly lassoTool: any
+    private readonly lassoTool: any,
+    private readonly dmnMode: DmnMode,
+    private readonly elementTypes: DmnElementTypes
   ) {
     palette.registerProvider(DmnPaletteProvider.PRIORITY, this as unknown as PaletteProvider);
   }
 
   getPaletteEntries(): Record<string, any> {
+    if (!this.dmnMode.isEditable()) {
+      return {};
+    }
     const t = this.i18n.t.bind(this.i18n);
-    // 条目 html 一律走 entryShell（.entry 包装是基座 palette 布局/交互样式的
-    // 挂载点，裸 html 根没有 entry 类 → 尺寸/悬停/拖拽态全失）；
-    // action 必须是函数——diagram-js Palette 只回调函数，字符串是死写
-    // （抓手/套索点击无反应的总根源，2026-10-28 修）
     const entries: Record<string, any> = {
       'tool-hand': {
         group: 'tools',
@@ -75,25 +76,28 @@ export class DmnPaletteProvider implements PaletteProvider {
         title: t('Lasso tool (rubber-band select)'),
         html: toolEntryHtml('lasso', 22),
         action: {
-          // activateSelection（两段式武装 lasso.selection 前缀）在 diagram-js 15
-          // 无圈选处理者=框选落空；activateLasso(autoActivate=false)=武装单段
-          // lasso 工具，画布下次按下拖拽即框选（自带视觉+end 圈人+不再武装）
           click: (event: any) => this.lassoTool.activateLasso(event, false)
         }
       }
     };
-    for (const item of CREATE_ENTRIES) {
-      const meta = this.elementFactory.shapeMeta(item.type);
-      if (!meta) {
+
+    const paletteShapes = this.elementTypes.shapes
+      .filter((m) => m.paletteGroup === 'drg')
+      .slice()
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+
+    for (const meta of paletteShapes) {
+      const icon = ICON_BY_TYPE[meta.type];
+      if (!icon) {
         continue;
       }
-      entries[`create-${item.type.split(':')[1]}`] = {
+      entries[`create-${metaId(meta)}`] = {
         group: 'drg',
-        title: t(item.label),
-        html: toolEntryHtml(item.icon, 22),
+        title: t(`Create ${meta.label.toLowerCase()}`),
+        html: toolEntryHtml(icon, 22),
         action: {
-          dragstart: this.dragStart(item.type),
-          click: this.dragStart(item.type)
+          dragstart: this.dragStart(meta.type),
+          click: this.dragStart(meta.type)
         }
       };
     }

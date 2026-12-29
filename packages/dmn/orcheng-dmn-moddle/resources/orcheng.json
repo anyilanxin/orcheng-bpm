@@ -28,6 +28,23 @@
           "type": "String"
         }
       ]
+    },
+    {
+      "name": "InputClause",
+      "isAbstract": true,
+      "extends": [
+        "dmn:InputClause"
+      ],
+      "meta": {
+        "description": "orcheng DMN extension attributes on dmn:InputClause. inputVariable binds the evaluated input expression result to a named variable accessible in rule input entries (matches engine InputClauseImpl.java)."
+      },
+      "properties": [
+        {
+          "name": "inputVariable",
+          "isAttr": true,
+          "type": "String"
+        }
+      ]
     }
   ]
 }

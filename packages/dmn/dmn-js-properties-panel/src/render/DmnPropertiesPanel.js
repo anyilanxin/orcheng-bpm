@@ -1,7 +1,8 @@
 import {
   useState,
   useMemo,
-  useEffect
+  useEffect,
+  useRef
 } from '@orcheng/properties-panel/preact/hooks';
 
 import {
@@ -16,7 +17,7 @@ import {
   DmnPropertiesPanelContext
 } from '../context';
 
-import { PanelHeaderProvider } from './PanelHeaderProvider';
+import { createPanelHeaderProvider } from './PanelHeaderProvider';
 import { PanelPlaceholderProvider } from './PanelPlaceholderProvider';
 
 { /* Required to break up imports, see https://github.com/babel/babel/issues/15156 */ }
@@ -29,6 +30,7 @@ import { PanelPlaceholderProvider } from './PanelPlaceholderProvider';
    * @param {Object} props.layoutConfig
    * @param {Object} props.descriptionConfig
    * @param {Object} props.tooltipConfig
+   * @param {Function} [props.iconRenderer]
    */
 export default function DmnPropertiesPanel(props) {
   const {
@@ -37,51 +39,53 @@ export default function DmnPropertiesPanel(props) {
     getProviders,
     layoutConfig,
     descriptionConfig,
-    tooltipConfig
+    tooltipConfig,
+    iconRenderer
   } = props;
 
   const canvas = injector.get('canvas');
   const elementRegistry = injector.get('elementRegistry');
   const eventBus = injector.get('eventBus');
-
-  // translate 桥（对齐 bpmn 线面板）：dmn-js modules 的 dmnTranslateFactory 已
-  // 桥 dmnI18n——接词典宿主的占位文案随语言走；未接词典时工厂恒等回落
   const translate = injector.get('translate');
+  const dmnMode = injector.get('dmnMode', false);
+
+  const wrapperRef = useRef(null);
 
   const [ state, setState ] = useState({
     selectedElement: element
   });
+  const [ editable, setEditable ] = useState(() => (dmnMode ? dmnMode.isEditable() : true));
 
   const selectedElement = state.selectedElement;
 
-  /**
-   * @param {djs.model.Base | Array<djs.model.Base>} element
-   */
-  const _update = (element) => {
+  const headerProvider = useMemo(
+    () => createPanelHeaderProvider(translate, iconRenderer),
+    [ translate, iconRenderer ]
+  );
 
-    if (!element) {
+  /**
+   * @param {djs.model.Base | Array<djs.model.Base>} nextElement
+   */
+  const _update = (nextElement) => {
+    if (!nextElement) {
       return;
     }
 
-    let newSelectedElement = element;
+    let newSelectedElement = nextElement;
 
-    // handle labels
     if (newSelectedElement && newSelectedElement.type === 'label') {
       newSelectedElement = newSelectedElement.labelTarget;
     }
 
-    setState({
-      ...state,
+    setState((prev) => ({
+      ...prev,
       selectedElement: newSelectedElement
-    });
+    }));
 
-    // notify interested parties on property panel updates
     eventBus.fire('propertiesPanel.updated', {
       element: newSelectedElement
     });
   };
-
-  // (2) react on element changes
 
   // (2a) selection changed
   useEffect(() => {
@@ -93,7 +97,6 @@ export default function DmnPropertiesPanel(props) {
       }
 
       const newElement = newSelection[0];
-
       const rootElement = canvas.getRootElement();
 
       if (isImplicitRoot(rootElement)) {
@@ -114,7 +117,6 @@ export default function DmnPropertiesPanel(props) {
   useEffect(() => {
     const onElementsChanged = (e) => {
       const elements = e.elements;
-
       const updatedElement = findElement(elements, selectedElement);
 
       if (updatedElement && elementExists(updatedElement, elementRegistry)) {
@@ -133,7 +135,6 @@ export default function DmnPropertiesPanel(props) {
   useEffect(() => {
     const onImportDone = () => {
       const rootElement = canvas.getRootElement();
-
       _update(rootElement);
     };
 
@@ -157,6 +158,48 @@ export default function DmnPropertiesPanel(props) {
     };
   }, [ selectedElement ]);
 
+  // (2e) mode changed (readonly / preview protection)
+  useEffect(() => {
+    const onModeChanged = () => {
+      setEditable(dmnMode ? dmnMode.isEditable() : true);
+    };
+
+    eventBus.on('mode.changed', onModeChanged);
+
+    return () => {
+      eventBus.off('mode.changed', onModeChanged);
+    };
+  }, [ dmnMode ]);
+
+  // (2f) 只读态禁用输入与增删动作，保留分组折叠与文本选择浏览能力
+  useEffect(() => {
+    const root = wrapperRef.current;
+    if (!root) {
+      return;
+    }
+    const selector = 'input, textarea, select, .bio-properties-panel-add-entry, .bio-properties-panel-remove-entry';
+    const apply = () => {
+      const controls = root.querySelectorAll(selector);
+      controls.forEach((ctrl) => {
+        if (!editable) {
+          if (!ctrl.hasAttribute('data-dmn-prev-disabled')) {
+            ctrl.setAttribute('data-dmn-prev-disabled', ctrl.disabled ? '1' : '0');
+          }
+          ctrl.disabled = true;
+        } else if (ctrl.hasAttribute('data-dmn-prev-disabled')) {
+          ctrl.disabled = ctrl.getAttribute('data-dmn-prev-disabled') === '1';
+          ctrl.removeAttribute('data-dmn-prev-disabled');
+        }
+      });
+    };
+    apply();
+    if (!editable) {
+      const observer = new MutationObserver(apply);
+      observer.observe(root, { childList: true, subtree: true });
+      return () => observer.disconnect();
+    }
+  }, [ editable, selectedElement ]);
+
   // (3) create properties panel context
   const dmnPropertiesPanelContext = {
     selectedElement,
@@ -169,8 +212,6 @@ export default function DmnPropertiesPanel(props) {
 
   const groups = useMemo(() => {
     return reduce(providers, function(groups, provider) {
-
-      // do not collect groups for multi element state
       if (isArray(selectedElement)) {
         return [];
       }
@@ -180,43 +221,41 @@ export default function DmnPropertiesPanel(props) {
     }, []);
   }, [ providers, selectedElement ]);
 
-  // (5) notify layout changes
   const onLayoutChanged = (layout) => {
-    eventBus.fire('propertiesPanel.layoutChanged', {
-      layout
-    });
+    eventBus.fire('propertiesPanel.layoutChanged', { layout });
   };
 
-  // (6) notify description changes
   const onDescriptionLoaded = (description) => {
-    eventBus.fire('propertiesPanel.descriptionLoaded', {
-      description
-    });
+    eventBus.fire('propertiesPanel.descriptionLoaded', { description });
   };
 
-  // (7) notify tooltip changes
   const onTooltipLoaded = (tooltip) => {
-    eventBus.fire('propertiesPanel.tooltipLoaded', {
-      tooltip
-    });
+    eventBus.fire('propertiesPanel.tooltipLoaded', { tooltip });
   };
 
-  return <DmnPropertiesPanelContext.Provider value={ dmnPropertiesPanelContext }>
-    <PropertiesPanel
-      element={ selectedElement }
-      translate={ translate }
-      headerProvider={ PanelHeaderProvider }
-      placeholderProvider={ PanelPlaceholderProvider(translate) }
-      groups={ groups }
-      layoutConfig={ layoutConfig }
-      layoutChanged={ onLayoutChanged }
-      descriptionConfig={ descriptionConfig }
-      descriptionLoaded={ onDescriptionLoaded }
-      tooltipConfig={ tooltipConfig }
-      tooltipLoaded={ onTooltipLoaded }
-      eventBus={ eventBus }
-    />
-  </DmnPropertiesPanelContext.Provider>;
+  return <div
+    ref={ wrapperRef }
+    style="height: 100%"
+    class={ editable ? undefined : 'bio-properties-panel--readonly' }
+    data-readonly={ editable ? undefined : 'true' }
+  >
+    <DmnPropertiesPanelContext.Provider value={ dmnPropertiesPanelContext }>
+      <PropertiesPanel
+        element={ selectedElement }
+        translate={ translate }
+        headerProvider={ headerProvider }
+        placeholderProvider={ PanelPlaceholderProvider(translate) }
+        groups={ groups }
+        layoutConfig={ layoutConfig }
+        layoutChanged={ onLayoutChanged }
+        descriptionConfig={ descriptionConfig }
+        descriptionLoaded={ onDescriptionLoaded }
+        tooltipConfig={ tooltipConfig }
+        tooltipLoaded={ onTooltipLoaded }
+        eventBus={ eventBus }
+      />
+    </DmnPropertiesPanelContext.Provider>
+  </div>;
 }
 
 

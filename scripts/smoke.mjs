@@ -375,16 +375,27 @@ for (const rel of ['form-js.es.js', 'form-js.cjs']) {
 console.log('form-js smoke ok：ESM/CJS 导出、字节级往返、引擎行为（默认值/隐藏跳过/必填/越界/非法抛错）、table（结构校验正反例/emptyRow/三段定位/行数界/表引用联动）、版权横幅');
 
 // ---------- @orcheng/dmn-js 冒烟（U2：fork bpmn-js 内核 + DMN 域层） ----------
+const { statSync } = await import('node:fs');
+const dmnEsBytes = statSync(new URL('../packages/dmn/dmn-js/dist/dmn-js.es.js', import.meta.url)).size;
+if (dmnEsBytes >= 1.1 * 1024 * 1024) {
+  console.error(`dmn-js.es.js 体积超限（预期 < 1.1 MB）：${(dmnEsBytes / 1024).toFixed(1)} KB`);
+  process.exit(1);
+}
+
 const dmnEsm = await import('../packages/dmn/dmn-js/dist/dmn-js.es.js');
 const dmnExpected = [
   'Modeler', 'Viewer', 'NavigatedViewer',
   'DmnElementTypes', 'SIZES', 'SHAPE_TYPES', 'CONNECTION_TYPES',
   'DmnRules', 'connectionTypeFor',
   'DmnModules', 'ViewerModules', 'NavigatedViewerModules',
-  'DmnFactory', 'DmnModeling', 'DmnUpdater',
+  'DmnFactory', 'DmnModdle', 'DmnModeling', 'DmnUpdater',
   'mainDiagram', 'diagramOfElement', 'referenceId',
-  // 图标基座（用户资产 dmnicons）+ BKM 表达式模式/下钻判定（2026-10-26 定规）
-  'DmnIcons', 'dmnIconBody', 'bkmExpressionMode', 'isDrillableElement'
+  'DmnIcons', 'dmnIconBody', 'bkmExpressionMode', 'isDrillableElement',
+  // 本期新增公开导出（视图注册表/表达式工厂/需求规格表）
+  'DmnViews', 'DmnDecisionTableModule', 'DmnLiteralViewModule', 'DmnBoxedViewModule',
+  'EXPRESSION_KINDS', 'ENGINE_EXPRESSION_LANGUAGES',
+  'createExpression', 'expressionLabelOf', 'expressionMetaOf', 'ensureVariable',
+  'REQUIREMENT_SPECS', 'requirementSpecOf'
 ];
 const dmnMissing = dmnExpected.filter((name) => !(name in dmnEsm));
 if (dmnMissing.length > 0) {
@@ -412,11 +423,17 @@ if (dmnEsm.bkmExpressionMode({ encapsulatedLogic: {} }) !== 'literal' || dmnEsm.
   console.error('bkmExpressionMode 判定不符定规');
   process.exit(1);
 }
+// 表达式语言清单与引擎对齐
+if (JSON.stringify(dmnEsm.ENGINE_EXPRESSION_LANGUAGES) !== JSON.stringify(['feel', 'javascript', 'python', 'qlexpress'])) {
+  console.error('ENGINE_EXPRESSION_LANGUAGES 与引擎清单不一致:', dmnEsm.ENGINE_EXPRESSION_LANGUAGES);
+  process.exit(1);
+}
 
-// 需求连线端点对级矩阵行为（DmnRules 单一裁决源 connectionTypeFor）
-// 矩阵依据 DMN 1.3 §6.2.2/§6.2.3：IR=InputData/Decision/DS→Decision；
-// KR=BKM→Decision/BKM/DS；AR=KS/DS→Decision/BKM/KS（授权向）+
-// Decision/InputData→KS（分析派生向，tKnowledgeSource.authorityRequirement）
+// 需求连线端点对级矩阵行为（RequirementSpec 单一事实源 + connectionTypeFor）
+// 矩阵依据 DMN 1.3 §6.2.2/§6.2.3 / tAuthorityRequirement：
+// IR=InputData/Decision/DS→Decision；KR=BKM→Decision/BKM/DS；
+// AR=KS→Decision/BKM/KS（授权向，requiredAuthority）+ Decision/InputData→KS（分析派生向，requiredDecision/requiredInput）
+// （已移除非法的 DecisionService → * 权威需求源端）
 const matrixCases = [
   ['dmn:InputData', 'dmn:Decision', 'dmn:InformationRequirement'],
   ['dmn:Decision', 'dmn:Decision', 'dmn:InformationRequirement'],
@@ -427,7 +444,6 @@ const matrixCases = [
   ['dmn:KnowledgeSource', 'dmn:Decision', 'dmn:AuthorityRequirement'],
   ['dmn:KnowledgeSource', 'dmn:BusinessKnowledgeModel', 'dmn:AuthorityRequirement'],
   ['dmn:KnowledgeSource', 'dmn:KnowledgeSource', 'dmn:AuthorityRequirement'],
-  ['dmn:DecisionService', 'dmn:KnowledgeSource', 'dmn:AuthorityRequirement'],
   ['dmn:InputData', 'dmn:KnowledgeSource', 'dmn:AuthorityRequirement'],
   ['dmn:Decision', 'dmn:KnowledgeSource', 'dmn:AuthorityRequirement'],
   ['dmn:Decision', 'dmn:TextAnnotation', 'dmn:Association'],
@@ -444,10 +460,61 @@ for (const [source, target] of [
   ['dmn:Decision', 'dmn:BusinessKnowledgeModel'],
   ['dmn:KnowledgeSource', 'dmn:InputData'],
   ['dmn:InputData', 'dmn:DecisionService'],
-  ['dmn:DecisionService', 'dmn:InputData']
+  ['dmn:DecisionService', 'dmn:InputData'],
+  ['dmn:DecisionService', 'dmn:BusinessKnowledgeModel'],
+  ['dmn:DecisionService', 'dmn:KnowledgeSource']
 ]) {
   if (dmnEsm.connectionTypeFor(source, target) !== null) {
     console.error(`非法端点对 ${source}→${target} 未被矩阵拦截`);
+    process.exit(1);
+  }
+}
+// DecisionService 不可作为 AuthorityRequirement 源端
+const arSpec = dmnEsm.requirementSpecOf('dmn:AuthorityRequirement');
+if (!arSpec || arSpec.pairs.some((p) => p.source === 'dmn:DecisionService')) {
+  console.error('AuthorityRequirement 规格不应允许 DecisionService 作为源端');
+  process.exit(1);
+}
+// Node 无 DOM 层契约冒烟：namespace / BKM variable / orcheng:inputVariable / 0-input DecisionTable
+{
+  const { Ids } = await import('../packages/dmn/dmn-js/node_modules/ids/dist/index.js');
+  const ids = new Ids([36, 36, 1]);
+  const moddle = new dmnEsm.DmnModdle({}, ids);
+  const factory = new dmnEsm.DmnFactory(ids, moddle);
+  const defs = factory.createDefinitions('http://example.com/dmn');
+  if (defs.namespace !== 'http://example.com/dmn' || 'targetNamespace' in defs || !defs.name) {
+    console.error('DmnFactory.createDefinitions 缺失 DMN 1.3 必填 name 或未使用 namespace 属性');
+    process.exit(1);
+  }
+  const inputClause = factory.create('dmn:InputClause', {
+    label: 'Score',
+    'orcheng:inputVariable': 'scoreVar',
+    inputExpression: factory.create('dmn:LiteralExpression', { text: 'score' })
+  });
+  if (inputClause.get('orcheng:inputVariable') !== 'scoreVar') {
+    console.error('orcheng-dmn-moddle 未注册 dmn:InputClause 的 orcheng:inputVariable');
+    process.exit(1);
+  }
+  const zeroInputTable = dmnEsm.createExpression(factory, 'dmn:DecisionTable');
+  if ((zeroInputTable.input ?? []).length !== 0 || zeroInputTable.$type !== 'dmn:DecisionTable') {
+    console.error('createExpression(dmn:DecisionTable) 0 输入初始态异常');
+    process.exit(1);
+  }
+  const bkm = factory.create('dmn:BusinessKnowledgeModel', { name: 'Rate' });
+  const bkmVar = dmnEsm.ensureVariable(factory, bkm);
+  if (bkmVar.$type !== 'dmn:InformationItem' || bkmVar.name !== 'Rate') {
+    console.error('ensureVariable BKM 默认变量创建异常');
+    process.exit(1);
+  }
+  // AuthorityRequirement requiredDecision / requiredInput / requiredAuthority 精确映射
+  const dec = factory.create('dmn:Decision', { name: 'D' });
+  const inp = factory.create('dmn:InputData', { name: 'I' });
+  const ks = factory.create('dmn:KnowledgeSource', { name: 'K' });
+  const arDec = factory.createRequirement('dmn:AuthorityRequirement', dec);
+  const arInp = factory.createRequirement('dmn:AuthorityRequirement', inp);
+  const arKs = factory.createRequirement('dmn:AuthorityRequirement', ks);
+  if (!arDec.requiredDecision || !arInp.requiredInput || !arKs.requiredAuthority) {
+    console.error('AuthorityRequirement required* 映射错误');
     process.exit(1);
   }
 }
