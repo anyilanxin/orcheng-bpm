@@ -33,8 +33,8 @@
 import { BpmnElementTypes, SIZES, isContainerType, metaId } from '../meta/ElementTypes';
 import type { ShapeTypeMeta } from '../meta/ElementTypes';
 import { bpmnIconHtml } from '../icons/BpmnIcons';
-import { iconSetAsset } from '../icons/IconSet';
-import { isAny, isEventSubProcess, startEventHostContext } from '../util/ModelUtil';
+import { iconSetAsset } from '../render/IconSet';
+import { isAny, isEventSubProcess, startEventHostContext, canHostChildType } from '../util/ModelUtil';
 import { poolInnerRect } from '../util/PoolGeometry';
 
 /**
@@ -167,6 +167,7 @@ export class BpmnAppendMenuProvider {
     if ((family !== 'event' && family !== 'activity' && family !== 'gateway') || isEventSubProcess(target)) {
       return {};
     }
+    const isAdHocChild = target.parent?.businessObject?.$type;
     return this.cache.get(target, () => buildEntries(
       this.elementTypes,
       this.i18n,
@@ -178,7 +179,8 @@ export class BpmnAppendMenuProvider {
         });
       },
       () => this.popupMenu.close(),
-      this.elementFactory
+      this.elementFactory,
+      (meta) => canHostChildType(isAdHocChild, meta.type)
     ));
   }
 }
@@ -254,7 +256,7 @@ export class BpmnCreateMenuProvider {
       // 10.84/85/86）：宿主=池/泳道（→流程级）/展开（事件）子流程/画布根
       // （主平面=流程级；折叠子流程下钻平面根 bo=子流程天然命中）
       const startContext = startEventHostContext(target);
-      const isAdHocHost = hostTarget.businessObject?.$type === 'bpmn:AdHocSubProcess';
+      const hostType = hostTarget.businessObject?.$type;
       return buildEntries(
         this.elementTypes,
         this.i18n,
@@ -270,7 +272,7 @@ export class BpmnCreateMenuProvider {
         this.elementFactory,
         (meta) =>
           this.elementTypes.isStartEventFormAllowed(meta, startContext)
-          && !(isAdHocHost && (meta.type === 'bpmn:StartEvent' || meta.type === 'bpmn:EndEvent'))
+          && canHostChildType(hostType, meta.type)
       );
     });
   }

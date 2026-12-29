@@ -27,6 +27,7 @@ import type ElementRegistry from 'diagram-js/lib/core/ElementRegistry';
 import { SIZES } from '../meta/ElementTypes';
 import type { OrientationService } from '../meta/Orientation';
 import { is } from '../util/ModelUtil';
+import { rectsIntersect } from '../util/Geometry';
 
 /**
  * 追加自动摆放（主流向轴朝向感知）：水平模型源右侧开新列、垂直模型源
@@ -68,7 +69,7 @@ export class AutoPlacementBehavior {
         width: shape.width + 8,
         height: shape.height + 8
       };
-      return !occupied.some((e: any) => overlaps(box, e));
+      return !occupied.some((e: any) => rectsIntersect(box, e));
     };
 
     // 文本注记惯例放源斜角位（业界设计器通行布局）：L 括号朝源、Association
@@ -124,8 +125,4 @@ export class AutoPlacementBehavior {
     }
     return base;
   }
-}
-
-function overlaps(a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }): boolean {
-  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 }

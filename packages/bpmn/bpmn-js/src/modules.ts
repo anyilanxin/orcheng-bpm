@@ -86,7 +86,7 @@ import { BpmnDocumentState } from './xml/DocumentState';
 import { PlaneService } from './plane/PlaneService';
 import { DrillBadges } from './plane/DrillBadges';
 import { PlaneBreadcrumb } from './plane/PlaneBreadcrumb';
-import { BpmnNamespaces } from './xml/BpmnNamespaces';
+import { BpmnNamespaces } from './meta/BpmnNamespaces';
 import { BpmnModdle } from './meta/BpmnModdle';
 import { BpmnReader } from './xml/BpmnReader';
 import { BpmnWriter } from './xml/BpmnWriter';

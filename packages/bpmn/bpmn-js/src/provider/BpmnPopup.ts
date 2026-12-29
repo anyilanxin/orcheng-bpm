@@ -87,8 +87,9 @@ export class BpmnPopup {
     private readonly canvas: Canvas,
     eventBus: EventBus
   ) {
-    // 弹框关闭（CLOSE_EVENTS 自动关闭/条目 trigger/再开新框）即结束贴靠会话
+    // 弹框关闭（CLOSE_EVENTS 自动关闭/条目 trigger/再开新框）或画布销毁即结束贴靠会话
     eventBus.on('popupMenu.closed', () => this.endSession());
+    eventBus.on('diagram.destroy', () => this.endSession());
   }
 
   /**

@@ -43,6 +43,7 @@ export class PlaneBreadcrumb {
     eventBus.on('plane.changed', () => this.render());
     // 名称编辑（updateProperties）等命令后的即时回显
     eventBus.on('commandStack.changed', () => this.render());
+    eventBus.on('diagram.destroy', () => this.container.remove());
   }
 
   private render(): void {

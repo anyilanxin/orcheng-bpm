@@ -112,7 +112,7 @@ export class ReplaceElementHandler implements CommandHandler {
     const newBo = this.bpmnFactory.create<any>({ $type: target.type, id: oldBo.id, name: oldBo.name });
 
     // 与类型无关的既有关系整体迁移：连线端点引用、数据关联挂接；
-    // 容器子元素（flowElements/laneSets）由容器族承接；子流程族折叠形态
+    // 容器子元素（flowElements/laneSets/artifacts）由容器族承接；子流程族折叠形态
     // （meta 无 isContainer——画布不收拖入）语义上仍是容器，其内容在下钻
     // 平面，跨折叠形态 morph 必须带走，否则平面内容被孤儿化
     copyProperty(oldBo, newBo, 'incoming');
@@ -122,7 +122,7 @@ export class ReplaceElementHandler implements CommandHandler {
     if (meta.isContainer || isSubProcessFamily(target.type)) {
       copyProperty(oldBo, newBo, 'flowElements');
       copyProperty(oldBo, newBo, 'laneSets');
-      reparentChildren(newBo, newBo);
+      copyProperty(oldBo, newBo, 'artifacts');
     }
     if (target.type === 'bpmn:BoundaryEvent') {
       copyProperty(oldBo, newBo, 'attachedToRef');
@@ -142,15 +142,16 @@ export class ReplaceElementHandler implements CommandHandler {
     if (meta.family === 'activity') {
       copyProperty(oldBo, newBo, 'loopCharacteristics');
     }
+    reparentChildren(newBo, newBo);
     // 事件子流程变体（规范 §10.5.4）
     if (target.type === 'bpmn:SubProcess' && target.symbol === 'subProcessEvent') {
       newBo.triggeredByEvent = true;
     }
 
-    // 其余描述符属性整体迁移（对齐经典 bpmn-js 替换语义）：模版元数据
+    // 其余描述符属性整体迁移（仅拷贝旧对象显式拥有且目标类型合法的属性，
+    // 避免跨类型写入非法属性或将 schema 默认值物化进 XML）：模版元数据
     // （orcheng:modelerTemplate / modelerTemplateVersion / modelerTemplateIcon）
-    // 在替换前已写入旧 bo，白名单之外的属性若不带入新 bo，模版插件元数据
-    // 随替换丢失——属性面板将不再识别为已应用模版、图标也不再渲染。
+    // 等扩展属性仍无损随迁。
     // 排除：白名单已迁移项、eventDefinitions（applyEventSymbol 重建）、
     // extensionElements（扩展元素 $parent 指向旧 bo，由后续模版更新流程重建）、
     // default（网关默认流出线，语义随形态变化不迁移，同经典 moddleCopy 排除表）
@@ -165,6 +166,7 @@ export class ReplaceElementHandler implements CommandHandler {
         name === 'dataOutputAssociations' ||
         name === 'flowElements' ||
         name === 'laneSets' ||
+        name === 'artifacts' ||
         name === 'attachedToRef' ||
         name === 'loopCharacteristics' ||
         name === 'eventDefinitions' ||
@@ -176,14 +178,24 @@ export class ReplaceElementHandler implements CommandHandler {
       ) {
         continue;
       }
+      if (!Object.prototype.hasOwnProperty.call(oldBo, name)) {
+        continue;
+      }
+      if (!newBo.$descriptor?.propertiesByName?.[name]) {
+        continue;
+      }
       const value = oldBo.get(name);
       if (value === undefined) continue;
       newBo.set(name, value);
     }
 
-    // 全树引用置换 + 画布元素回挂
+    // 全树引用置换 + 画布元素（含外部标签）回挂，保留语义父指针供属性面板/行为识别容器语境
     swapReferences(this.state.definitions, oldBo, newBo);
+    newBo.$parent = oldBo.$parent;
     element.businessObject = newBo;
+    for (const label of element.labels ?? []) {
+      label.businessObject = newBo;
+    }
     if (element.di) {
       element.di.set('bpmnElement', newBo);
     }
@@ -211,7 +223,7 @@ export class ReplaceElementHandler implements CommandHandler {
 
     context.oldBo = oldBo;
     this.eventBus.fire('bpmn.replace', { element, oldType: oldBo.$type, newType: target.type });
-    return this.relayout(element);
+    return [...this.relayout(element), ...(element.labels ?? [])];
   }
 
   revert(context: any): any[] {
@@ -223,6 +235,9 @@ export class ReplaceElementHandler implements CommandHandler {
     swapReferences(this.state.definitions, newBo, oldBo);
     reparentChildren(oldBo, oldBo);
     element.businessObject = oldBo;
+    for (const label of element.labels ?? []) {
+      label.businessObject = oldBo;
+    }
     if (element.di) {
       element.di.set('bpmnElement', oldBo);
     }
@@ -244,7 +259,7 @@ export class ReplaceElementHandler implements CommandHandler {
     for (const entry of context.oldWaypoints ?? []) {
       entry.connection.waypoints = entry.waypoints;
     }
-    return [element, ...this.attached(element)];
+    return [element, ...(element.labels ?? []), ...this.attached(element)];
   }
 
   private attached(element: any): any[] {
@@ -279,9 +294,9 @@ function copyProperty(from: any, to: any, key: string): void {
   }
 }
 
-/** 迁移容器子集合（flowElements / laneSets）时同步更新子项 $parent 指向 */
+/** 迁移容器子集合与单值子对象时同步更新子项 $parent 指向 */
 function reparentChildren(containerBo: any, parentBo: any): void {
-  for (const key of ['flowElements', 'laneSets']) {
+  for (const key of ['flowElements', 'laneSets', 'artifacts', 'dataInputAssociations', 'dataOutputAssociations']) {
     const list = containerBo?.[key];
     if (!Array.isArray(list)) {
       continue;
@@ -291,6 +306,10 @@ function reparentChildren(containerBo: any, parentBo: any): void {
         child.$parent = parentBo;
       }
     }
+  }
+  const loop = containerBo?.loopCharacteristics;
+  if (loop && typeof loop === 'object') {
+    loop.$parent = parentBo;
   }
 }
 

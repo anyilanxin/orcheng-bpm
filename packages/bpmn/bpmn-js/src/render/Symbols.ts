@@ -32,7 +32,7 @@
  * - 任务族字标置于任务盒左上角（规范 §10.3 标记位约定，面板记法图标同位，见 icons/BpmnIcons）。
  */
 import { append, create, attr } from 'tiny-svg';
-import { GLYPH_CENTERS, iconSetAsset, MARKER_INK, MARKER_OPTICAL, type IconSetKey } from '../icons/IconSet';
+import { GLYPH_CENTERS, iconSetAsset, MARKER_INK, MARKER_OPTICAL, type IconSetKey } from './IconSet';
 
 export interface StyleTheme {
   stroke: string;

@@ -32,6 +32,7 @@ import type { Injector } from 'didi';
 import { isSubProcessFamily } from '../meta/ElementTypes';
 import type { BpmnI18n } from '../i18n/BpmnI18n';
 import type { PlaneService } from './PlaneService';
+import { planeHasContent } from './PlaneService';
 
 /** 徽标图标（用户提供资产，20×20 渲染 16×16 视框 evenodd：右下角括弧+指入箭头） */
 const DRILL_ICON =
@@ -73,7 +74,7 @@ export class DrillBadges {
         if (
           !child.waypoints && !child.labelTarget && bo && isSubProcessFamily(bo.$type)
           && child.isExpanded === false
-          && (selected.has(child) || this.hasContent(bo))
+          && (selected.has(child) || planeHasContent(bo))
         ) {
           wanted.add(child);
         }
@@ -94,10 +95,6 @@ export class DrillBadges {
         this.badged.add(element);
       }
     }
-  }
-
-  private hasContent(bo: any): boolean {
-    return ((bo.flowElements?.length ?? 0) + (bo.artifacts?.length ?? 0)) > 0;
   }
 
   private addBadge(element: any): void {

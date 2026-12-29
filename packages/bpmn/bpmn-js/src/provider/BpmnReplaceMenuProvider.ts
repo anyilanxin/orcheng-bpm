@@ -27,18 +27,18 @@
  *   标准循环 ↻，再点当前态即清除；动作走 modeling.updateProperties（可撤销）。
  */
 import type { BpmnElementTypes } from '../meta/ElementTypes';
-import { SIZES, isSubProcessFamily, metaId, subProcessExpandedOf } from '../meta/ElementTypes';
+import { isSubProcessFamily, metaId, subProcessExpandedOf } from '../meta/ElementTypes';
 import type { BpmnFactory } from '../factory/BpmnFactory';
 import { bpmnIconHtml, loopMarkerIconHtml } from '../icons/BpmnIcons';
 import { loopKindOf, type LoopKind } from '../meta/LoopCharacteristics';
 import { replaceTarget } from '../command/ReplaceElementHandler';
 import { planeHasContent } from '../plane/PlaneService';
 import { startEventHostContext } from '../util/ModelUtil';
-import { iconSetAsset } from '../icons/IconSet';
+import { iconSetAsset } from '../render/IconSet';
 import { PopupMenuEntriesCache } from './BpmnElementMenuProvider';
 
 export class BpmnReplaceMenuProvider {
-  static $inject = ['popupMenu', 'eventBus', 'bpmnElementTypes', 'modeling', 'bpmnFactory', 'bpmnI18n', 'bpmnDocumentState', 'orientationService'];
+  static $inject = ['popupMenu', 'eventBus', 'bpmnElementTypes', 'modeling', 'bpmnFactory', 'bpmnI18n'];
 
   static readonly MENU_ID = 'bpmn-replace';
 
@@ -48,9 +48,7 @@ export class BpmnReplaceMenuProvider {
     private readonly elementTypes: BpmnElementTypes,
     private readonly modeling: any,
     private readonly bpmnFactory: BpmnFactory,
-    private readonly i18n: any,
-    private readonly documentState: any,
-    private readonly orientationService: any
+    private readonly i18n: any
   ) {
     this.cache = new PopupMenuEntriesCache(eventBus);
     popupMenu.registerProvider(BpmnReplaceMenuProvider.MENU_ID, this);
@@ -75,21 +73,7 @@ export class BpmnReplaceMenuProvider {
             imageHtml: participantMenuIconHtml(),
             title: this.i18n.t('Switch to non-empty lane'),
             action: () => {
-              const definitions = this.documentState.definitions;
-              const isEmptyProcess = (r: any): boolean =>
-                r.$type === 'bpmn:Process' &&
-                !(r.flowElements ?? []).length &&
-                !(r.laneSets ?? []).some((ls: any) => (ls.lanes ?? []).length);
-              const existing = (definitions.rootElements ?? []).find(isEmptyProcess);
-              const process = existing
-                ?? this.bpmnFactory.createProcess({
-                  name: this.i18n.t('Process {n}', { n: String(this.documentState.processes().length + 1) })
-                });
-              if (!existing) {
-                definitions.rootElements.push(process);
-              }
-              this.modeling.updateProperties(participant, { processRef: process });
-              this.modeling.resizeShape(participant, defaultPoolRect(participant, this.orientationService.isHorizontal()));
+              this.modeling.setPoolFilled(participant);
             }
           }
         };
@@ -101,16 +85,7 @@ export class BpmnReplaceMenuProvider {
           imageHtml: laneMenuIconHtml(),
           title: this.i18n.t(isPool ? 'Empty pool (delete contents)' : 'Empty lane (delete contents)'),
           action: () => {
-            const contents = collectContents(participant);
-            if (contents.length) {
-              this.modeling.removeElements(contents);
-            }
-            const lanes = (participant.children ?? []).filter((c: any) => c.businessObject?.$type === 'bpmn:Lane');
-            for (const lane of lanes) {
-              this.modeling.removeLane(lane);
-            }
-            this.modeling.resizeShape(participant, emptyPoolRect(participant, this.orientationService.isHorizontal()));
-            this.modeling.updateProperties(participant, { processRef: null });
+            this.modeling.emptyPool(participant);
           }
         }
       };
@@ -126,6 +101,8 @@ export class BpmnReplaceMenuProvider {
     // - 展开态带内联内容：允许展开态子流程族间互切（如含默认 StartEvent 切换为事件/事务/临时子流程）
     const hasContent = isSubProcessFamily(bo.$type) && planeHasContent(bo);
     const isCollapsed = target.isExpanded === false;
+    const collapsedHasStartOrEnd = isCollapsed && isSubProcessFamily(bo.$type)
+      && (bo.flowElements ?? []).some((f: any) => f.$type === 'bpmn:StartEvent' || f.$type === 'bpmn:EndEvent');
 
     // 开始事件候选的宿主语境（三语境合法集见 START_EVENT_ALLOWED，规范
     // Table 10.84/85/86 矩阵）：startEvent 族全量候选 + 中间事件族 morph
@@ -144,6 +121,9 @@ export class BpmnReplaceMenuProvider {
           continue;
         }
         if (hasContent && !(isSubProcessFamily(candidate.type) && subProcessExpandedOf(candidate) === (isCollapsed ? false : true))) {
+          continue;
+        }
+        if (collapsedHasStartOrEnd && candidate.type === 'bpmn:AdHocSubProcess') {
           continue;
         }
         entries[`replace-${metaId(candidate)}`] = {
@@ -206,42 +186,4 @@ function participantMenuIconHtml(): string {
 function laneMenuIconHtml(): string {
   const a = iconSetAsset('lane');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${a.w} ${a.h}" width="20" height="20" fill="currentColor" aria-hidden="true">${a.body}</svg>`;
-}
-
-/**
- * 容器内容收集（清空池/泳道用）：整个参与者的流节点/数据/注记（含各泳道
- * 内与嵌套容器内，入列节点整棵收、标签/连线随宿主级联）；泳道结构不取
- * （清空动作另行逐条 lane.remove 后坍缩为空泳道）。节点画布父级池/道混存
- * （领养先于建道者恒为池子），故从池后代全量扫描。
- */
-function collectContents(pool: any): any[] {
-  const out: any[] = [];
-  const walk = (parent: any): void => {
-    for (const child of parent.children ?? []) {
-      if (child.labelTarget || child.waypoints) {
-        continue;
-      }
-      if (child.businessObject?.$type === 'bpmn:Lane') {
-        walk(child);
-        continue;
-      }
-      out.push(child);
-    }
-  };
-  walk(pool);
-  return out;
-}
-
-/** 空泳道形态：流向长 POOL_EMPTY_SPAN、堆叠轴厚 POOL_EMPTY_BAND（锚=池现位前缘） */
-function emptyPoolRect(pool: any, horizontal: boolean): { x: number; y: number; width: number; height: number } {
-  return horizontal
-    ? { x: pool.x, y: pool.y, width: SIZES.POOL_EMPTY_SPAN, height: SIZES.POOL_EMPTY_BAND }
-    : { x: pool.x, y: pool.y, width: SIZES.POOL_EMPTY_BAND, height: SIZES.POOL_EMPTY_SPAN };
-}
-
-/** 默认池形（切回非空泳道）：POOL_W×POOL_H，垂直朝向转置 */
-function defaultPoolRect(pool: any, horizontal: boolean): { x: number; y: number; width: number; height: number } {
-  return horizontal
-    ? { x: pool.x, y: pool.y, width: SIZES.POOL_W, height: SIZES.POOL_H }
-    : { x: pool.x, y: pool.y, width: SIZES.POOL_H, height: SIZES.POOL_W };
 }

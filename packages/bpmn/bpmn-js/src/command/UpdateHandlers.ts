@@ -26,9 +26,13 @@
 import type CommandHandler from 'diagram-js/lib/command/CommandHandler';
 
 export class UpdatePropertiesHandler implements CommandHandler {
-  static $inject = ['eventBus', 'bpmnIds'];
+  static $inject = ['eventBus', 'bpmnIds', 'elementRegistry'];
 
-  constructor(private readonly eventBus: any, private readonly ids: any) {}
+  constructor(
+    private readonly eventBus: any,
+    private readonly ids: any,
+    private readonly elementRegistry: any
+  ) {}
 
   execute(context: any): any[] {
     const element = context.element;
@@ -37,20 +41,17 @@ export class UpdatePropertiesHandler implements CommandHandler {
 
     context.oldProperties = {};
     for (const key of Object.keys(properties)) {
-      // 兼容经典 bpmn-js 契约：命名空间键（如 orcheng:modelerTemplate）须走
-      // bo.set（moddle 描述符语义），否则模版元数据等属性会被静默丢弃
-      // （@orcheng/bpmn-js-element-templates 依赖该语义）
+      // 兼容经典 bpmn-js 契约：命名空间键（如 orcheng:modelerTemplate）须保留
+      // 完整前缀走 bo.get/bo.set（moddle 描述符语义），否则同本地名属性冲突或静默丢失
       const namespaced = key.includes(':');
-      const propertyName = namespaced ? key.split(':')[1] : key;
-      context.oldProperties[key] = namespaced ? bo.get(propertyName) : bo[key];
+      context.oldProperties[key] = namespaced ? bo.get(key) : bo[key];
       if (namespaced) {
-        bo.set(propertyName, properties[key]);
+        bo.set(key, properties[key]);
       } else {
         bo[key] = properties[key];
       }
     }
-    // id 变更同步注册表（面板查重 assigned(id) 与新建分配 nextPrefixed 都依赖
-    // 注册表持有全文档 id；根/普通元素改名同经此通道）
+    // id 变更同步注册表（ids + elementRegistry 含 DOM data-element-id）
     context.renamedFrom =
       typeof context.oldProperties.id === 'string' && properties.id !== context.oldProperties.id
         ? context.oldProperties.id
@@ -58,6 +59,7 @@ export class UpdatePropertiesHandler implements CommandHandler {
     if (context.renamedFrom !== undefined) {
       this.ids.unclaim(context.renamedFrom);
       this.ids.claim(bo.id, bo);
+      this.elementRegistry.updateId(element, bo.id);
     }
     this.eventBus.fire('bpmn.properties.updated', { element, properties });
     return UpdatePropertiesHandler.affected(context);
@@ -68,9 +70,8 @@ export class UpdatePropertiesHandler implements CommandHandler {
     const bo = element.businessObject;
     for (const key of Object.keys(context.oldProperties)) {
       const namespaced = key.includes(':');
-      const propertyName = namespaced ? key.split(':')[1] : key;
       if (namespaced) {
-        bo.set(propertyName, context.oldProperties[key]);
+        bo.set(key, context.oldProperties[key]);
       } else {
         bo[key] = context.oldProperties[key];
       }
@@ -78,6 +79,7 @@ export class UpdatePropertiesHandler implements CommandHandler {
     if (context.renamedFrom !== undefined) {
       this.ids.unclaim(bo.id);
       this.ids.claim(context.renamedFrom, bo);
+      this.elementRegistry.updateId(element, context.renamedFrom);
     }
     return UpdatePropertiesHandler.affected(context);
   }
@@ -121,7 +123,9 @@ export class FlowSwitchTypeHandler implements CommandHandler {
       if (sourceBo.default === bo) {
         sourceBo.default = undefined;
       }
-      bo.conditionExpression = this.bpmnFactory.create('bpmn:FormalExpression', { body: '' });
+      const expr = this.bpmnFactory.create('bpmn:FormalExpression', { body: '' });
+      expr.$parent = bo;
+      bo.conditionExpression = expr;
     } else {
       if (sourceBo.default === bo) {
         sourceBo.default = undefined;

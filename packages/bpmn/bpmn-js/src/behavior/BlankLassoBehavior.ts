@@ -83,7 +83,8 @@ export class BlankLassoBehavior {
       }
     });
 
-    (canvas.getContainer() as HTMLElement).addEventListener('mousedown', (event: MouseEvent) => {
+    const container = canvas.getContainer() as HTMLElement;
+    const onMouseDown = (event: MouseEvent): void => {
       if (event.button !== 0 || !this.bpmnMode.isEditable()) {
         return;
       }
@@ -101,6 +102,8 @@ export class BlankLassoBehavior {
       // activateLasso(originalEvent, autoActivate=true) 再武装出鼠标已抬起的
       // 幽灵套索，随后的移动/点击会以任意圈选结果覆盖刚完成的选区。
       lassoTool.activateLasso(event, false);
-    });
+    };
+    container.addEventListener('mousedown', onMouseDown);
+    eventBus.on('diagram.destroy', () => container.removeEventListener('mousedown', onMouseDown));
   }
 }

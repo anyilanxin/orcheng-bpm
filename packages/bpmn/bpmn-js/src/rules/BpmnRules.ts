@@ -39,7 +39,6 @@ import type { BpmnMode } from '../mode/BpmnMode';
 import type { OrientationService } from '../meta/Orientation';
 import { ATTACH_EDGE_TOLERANCE, distanceToBorder } from '../util/AttachMath';
 import {
-  SIZES,
   isActivityFamily,
   isArtifactFamily,
   isContainerType,
@@ -49,15 +48,9 @@ import {
   isSubProcessFamily
 } from '../meta/ElementTypes';
 import { EventDefinitions } from '../meta/EventDefinitions';
-import { poolInnerRect } from '../util/PoolGeometry';
-
-/** 平面矩形（重叠/包含判定的统一入参） */
-interface Rect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
+import { canHostChildType, findAncestorPool, findFlowContainer } from '../util/ModelUtil';
+import type { Rect } from '../util/Geometry';
+import { OverlapPolicy, isRootElement } from './OverlapPolicy';
 
 /** 连线端点池作用域：一次判定内单次计算、推断链与校验器全链共享 */
 interface PoolScope {
@@ -68,6 +61,8 @@ interface PoolScope {
 export class BpmnRules extends RuleProvider {
   static $inject = ['eventBus', 'canvas', 'bpmnMode', 'orientationService'];
 
+  private readonly overlap: OverlapPolicy;
+
   constructor(
     eventBus: EventBus,
     private readonly canvas: Canvas,
@@ -75,6 +70,7 @@ export class BpmnRules extends RuleProvider {
     private readonly orientationService: OrientationService
   ) {
     super(eventBus);
+    this.overlap = new OverlapPolicy(canvas, orientationService);
   }
 
   override init(): void {
@@ -152,7 +148,7 @@ export class BpmnRules extends RuleProvider {
 
   private canReconnect(context: any): boolean {
     if (!this.bpmnMode.isEditable()) return false;
-    const source = context.connection?.source ?? context.source;
+    const source = context.source ?? context.connection?.source;
     const target = context.target ?? context.connection?.target;
     const type = context.connection?.businessObject?.$type;
     if (!source || !target || source === target || !type) {
@@ -235,6 +231,16 @@ export class BpmnRules extends RuleProvider {
       const st = source.businessObject?.$type;
       const tt = target.businessObject?.$type;
       return (isDataFamily(st) || isDataFamily(tt)) && (isActivityFamily(st) || isActivityFamily(tt));
+    },
+    'bpmn:DataInputAssociation': (source, target) => {
+      const st = source.businessObject?.$type;
+      const tt = target.businessObject?.$type;
+      return isDataFamily(st) && isActivityFamily(tt);
+    },
+    'bpmn:DataOutputAssociation': (source, target) => {
+      const st = source.businessObject?.$type;
+      const tt = target.businessObject?.$type;
+      return isActivityFamily(st) && isDataFamily(tt);
     }
   };
 
@@ -268,7 +274,9 @@ export class BpmnRules extends RuleProvider {
     }
     if (st === 'bpmn:BoundaryEvent' && this.isBoundaryHost(target, source)) return false;
     if (tt === 'bpmn:BoundaryEvent') return false; // 其中断语义由 attach 通道承载，不作顺序流目标
-    return scope.sourcePool === scope.targetPool;
+    // BPMN 2.0.2 §10.2.5：顺序流不得跨越子流程边界（同池跨泳道允许）
+    return scope.sourcePool === scope.targetPool
+      && findFlowContainer(source, this.canvas.getRootElement()) === findFlowContainer(target, this.canvas.getRootElement());
   }
 
   /** 消息流：端点至少一端为池，或双端均为池级节点；且必须跨参与者 */
@@ -298,14 +306,14 @@ export class BpmnRules extends RuleProvider {
       return true; // 非 bpmn 元素（插件自定义）放行
     }
 
-    const isRoot = this.isRootElement(target);
+    const isRoot = isRootElement(target);
 
     if (type === 'bpmn:Participant') {
       // 池只能建在顶层平面根（Process/Collaboration）——子流程下钻平面内禁建
       // （协作是根级元素，规范 §8.4）；预估边界不与既有池重叠（拖池收养裸元素
       // 不受影响——裸元素不是池）
-      const rect = this.createRect(context.position, shape);
-      return isRoot && !isSubProcessFamily(target.businessObject?.$type) && (!rect || !this.participantClash(rect));
+      const rect = this.overlap.createRect(context.position, shape);
+      return isRoot && !isSubProcessFamily(target.businessObject?.$type) && (!rect || !this.overlap.participantClash(rect));
     }
     if (type === 'bpmn:Lane') {
       return isPoolFamily(target.businessObject?.$type);
@@ -315,26 +323,25 @@ export class BpmnRules extends RuleProvider {
     if (type === 'bpmn:BoundaryEvent') {
       return false;
     }
-    // BPMN 2.0.2 §10.3.2：临时子流程（AdHocSubProcess）严禁含 StartEvent / EndEvent
-    if (target.businessObject?.$type === 'bpmn:AdHocSubProcess'
-        && (type === 'bpmn:StartEvent' || type === 'bpmn:EndEvent')) {
+    // BPMN 2.0.2 §10.3.2：容器允许的子类型（单一真相源：AdHocSubProcess 禁止 Start/End）
+    if (!canHostChildType(target.businessObject?.$type, type)) {
       return false;
     }
 
     if (isRoot) {
       // 协作存在时根上只放池；否则普通节点直接进流程平面
       const base = !this.rootHasPools();
-      const rect = this.createRect(context.position, shape);
-      return base && (!rect || context.source || type === 'bpmn:Group' || !this.placementConflicts(rect, [shape], target));
+      const rect = this.overlap.createRect(context.position, shape);
+      return base && (!rect || context.source || type === 'bpmn:Group' || !this.overlap.placementConflicts(rect, [shape], target));
     }
 
     const containerOk = isContainerType(target.businessObject?.$type, target.isExpanded);
     // 追加（autoPlace 自带避让）/无落点程序化建形不校验；分组=框选制品不受重叠限制（既有语义）
-    const rect = this.createRect(context.position, shape);
+    const rect = this.overlap.createRect(context.position, shape);
     if (!rect || context.source || type === 'bpmn:Group') {
       return containerOk;
     }
-    return containerOk && this.fullyInsideContainer(rect, target) && !this.placementConflicts(rect, [shape], target);
+    return containerOk && this.overlap.fullyInsideContainer(rect, target) && !this.overlap.placementConflicts(rect, [shape], target);
   }
 
   private canAttach(context: any): boolean {
@@ -426,16 +433,16 @@ export class BpmnRules extends RuleProvider {
       return allowed;
     }
     if (type === 'bpmn:Participant') {
-      return !this.participantClash(newBounds, shape);
+      return !this.overlap.participantClash(newBounds, shape);
     }
     // 泳道带不重叠的不变量由 LaneBandBehavior 钳制闭环（跨轴铺满、堆叠轴邻接）
     if (type === 'bpmn:Lane') {
       return true;
     }
-    if (!this.isRootElement(shape.parent) && !this.fullyInsideContainer(newBounds, shape.parent)) {
+    if (!isRootElement(shape.parent) && !this.overlap.fullyInsideContainer(newBounds, shape.parent)) {
       return false;
     }
-    return !this.placementConflicts(newBounds, [shape], shape.parent);
+    return !this.overlap.placementConflicts(newBounds, [shape], shape.parent);
   }
 
   private canMove(context: any): boolean | Record<string, unknown> {
@@ -469,7 +476,7 @@ export class BpmnRules extends RuleProvider {
       return containmentOk;
     }
     // 重叠校验对原地平移（target 为空）同样生效——同容器内元素互叠就是这条路径
-    return containmentOk && !this.moveOverlaps(shapes, context.delta, target);
+    return containmentOk && !this.overlap.moveOverlaps(shapes, context.delta, target);
   }
 
   /** 单形状移动策略：池（仅根/原父）→ 边界事件（宿主规则）→ 其余（canContain） */
@@ -501,188 +508,19 @@ export class BpmnRules extends RuleProvider {
   }
 
   private canContain(shape: any, target: any, rootPools?: boolean): boolean {
-    if (this.isRootElement(target)) {
+    if (isRootElement(target)) {
       return !(rootPools ?? this.rootHasPools()) || shape.businessObject?.$type === 'bpmn:Participant';
     }
-    // BPMN 2.0.2 §10.3.2：临时子流程（AdHocSubProcess）严禁移入 StartEvent / EndEvent
-    if (target.businessObject?.$type === 'bpmn:AdHocSubProcess') {
-      const type = shape.businessObject?.$type;
-      if (type === 'bpmn:StartEvent' || type === 'bpmn:EndEvent') {
-        return false;
-      }
-    }
-    return isContainerType(target.businessObject?.$type, target.isExpanded);
-  }
-
-  // ---------- 重叠与包含（产品规定：池不叠池；容器只容内含；其余元素两两互斥） ----------
-
-  /** 创建落点的预估矩形（落点即新元素中心，尺寸取工厂缺省）；无落点返回 null */
-  private createRect(position: any, shape: any): Rect | null {
-    if (!position || shape.width == null || shape.height == null) {
-      return null;
-    }
-    return { x: position.x - shape.width / 2, y: position.y - shape.height / 2, width: shape.width, height: shape.height };
-  }
-
-  /** 移动预估矩形：当前边界 + 拖拽增量（Move.js 规则上下文恒带 delta；缺省零增量） */
-  private shiftedRect(shape: any, delta: any): Rect {
-    return { x: shape.x + (delta?.x ?? 0), y: shape.y + (delta?.y ?? 0), width: shape.width, height: shape.height };
-  }
-
-  /** 严格相交（贴边不算——泳道带彼此共边、元素贴边摆放均合法） */
-  private rectsIntersect(a: Rect, b: Rect): boolean {
-    return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
-  }
-
-  private fullyInside(inner: Rect, outer: Rect): boolean {
-    return inner.x >= outer.x && inner.y >= outer.y
-      && inner.x + inner.width <= outer.x + outer.width
-      && inner.y + inner.height <= outer.y + outer.height;
-  }
-
-  /** 装下判定对池取内容区（避头带）——元素压在池头横带上不算被装下 */
-  private fullyInsideContainer(rect: Rect, container: any): boolean {
-    const bounds = container.businessObject?.$type === 'bpmn:Participant'
-      ? poolInnerRect(container, SIZES.POOL_HEADER, this.orientationService.isHorizontal())
-      : container;
-    return this.fullyInside(rect, bounds as Rect);
-  }
-
-  /** 池与池的重叠（规则①）：根平面上其他参与者 */
-  private participantClash(rect: Rect, ignore?: any): boolean {
-    return (this.canvas.getRootElement().children ?? []).some(
-      (c: any) => c !== ignore && c.businessObject?.$type === 'bpmn:Participant' && this.rectsIntersect(rect, c)
-    );
-  }
-
-  /**
-   * 预估矩形与画布既有元素的重叠判定（规则②③）：豁免集=移动集及其后代
-   * （容器带着内容整体走）+ 落点容器链（被容器装下是合法状态，含贴边）；
-   * 分组（框选制品）、标签、连线、边界事件（贴宿主边线）不参与判定。
-   * 与豁免集外任一元素相交即冲突——对非落点容器的部分搭界/整包覆盖都算
-   * 重叠（整包覆盖落点容器必是 DropTarget 归一结果，不会走到这里）。
-   */
-  private placementConflicts(rect: Rect, moved: any[], target: any, movedShape?: any): boolean {
-    const exempt = new Set<any>();
-    const collect = (el: any): void => {
-      exempt.add(el);
-      for (const child of el.children ?? []) {
-        collect(child);
-      }
-    };
-    for (const shape of moved) {
-      collect(shape);
-    }
-    for (let chain: any = target; chain; chain = chain.parent) {
-      exempt.add(chain);
-    }
-    // 整装于自家父容器的移动成员：其父链不构成冲突（该成员留守原容器，归属
-    // 由 SubProcessMembershipBehavior 拆分收敛）；自家父容器是展开子流程时
-    // 任意位置豁免（2026-11-04 定规：骑跨边线触发边框外延而非冲突——但父
-    // 容器内的兄弟元素照常参与冲突判定）
-    const own = movedShape?.parent;
-    const ownExpandedSub = own && !this.isRootElement(own)
-      && isSubProcessFamily(own.businessObject?.$type)
-      && own.isExpanded !== false;
-    if (own && !this.isRootElement(own) && (this.fullyInside(rect, own) || ownExpandedSub)) {
-      for (let chain: any = own; chain; chain = chain.parent) {
-        exempt.add(chain);
-      }
-    }
-    let hit = false;
-    const walk = (element: any): void => {
-      if (hit) {
-        return;
-      }
-      for (const child of element.children ?? []) {
-        if (hit) {
-          return;
-        }
-        if (child.waypoints || child.labelTarget) {
-          continue;
-        }
-        const type = child.businessObject?.$type;
-        if (type === 'bpmn:Group' || type === 'bpmn:BoundaryEvent') {
-          continue;
-        }
-        // 泳道带不是障碍物：带横铺池内容区，池内任何落点都与带相交；带是
-        // 行政划分而非实体（同 AutoPlacement 避让集/扩框重定向同理）。带内
-        // 节点照常下钻参与判定
-        if (type === 'bpmn:Lane') {
-          walk(child);
-          continue;
-        }
-        if (!exempt.has(child) && this.rectsIntersect(rect, child)) {
-          hit = true;
-          return;
-        }
-        walk(child);
-      }
-    };
-    walk(this.canvas.getRootElement());
-    return hit;
-  }
-
-  /** 移动重叠校验：池只查池（规则①）；其余元素须被落点容器完整装下（规则②）且不与任何元素相交（规则③） */
-  private moveOverlaps(shapes: any[], delta: any, target: any): boolean {
-    const movable = shapes.filter((s: any) => s.businessObject?.$type !== 'bpmn:BoundaryEvent');
-    for (const shape of movable) {
-      const rect = this.shiftedRect(shape, delta);
-      if (shape.businessObject?.$type === 'bpmn:Participant') {
-        if (this.participantClash(rect, shape)) {
-          return true;
-        }
-        continue;
-      }
-      // 原地平移（target 为空）以现父为预估父
-      const effectiveTarget = target ?? shape.parent;
-      if (!this.isRootElement(effectiveTarget) && !this.fullyInsideContainer(rect, effectiveTarget)) {
-        // 自家父容器（展开子流程）内拖动跨界：任意位置放行（2026-11-04 用户
-        // 两轮定规——骑跨边线触发边框外延扩容而非拒绝，AutoResize 罩住越缘
-        // 元素；完全脱出（无交集）者脱离拆分，SubProcessMembershipBehavior 收敛）
-        const ownExpandedSub = effectiveTarget === shape.parent
-          && isSubProcessFamily(effectiveTarget.businessObject?.$type)
-          && effectiveTarget.isExpanded !== false;
-        // 自家池/道内拖动跨界：碰到池缘/带界放行（2026-11-18 用户定规——
-        // 元素碰到池与泳道边缘自动扩池，骑跨带界同属带内移动不禁）——
-        // AutoResize 扩池罩住越缘元素；仍与所属参与者相交才留，完全脱出
-        // （无交集）不属"碰到边缘"照旧拒绝
-        if (!ownExpandedSub && !this.ownPoolCrossing(shape, rect, effectiveTarget)) {
-          return true;
-        }
-      }
-      if (this.placementConflicts(rect, movable, effectiveTarget, shape)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  /**
-   * 自家池/道内拖动跨界判定：目标容器（池或其泳道）与被拖元素同属一个
-   * 参与者（元素画布父级池/道混存，逐级链比对会漏"父=池、落点=泳道"的
-   * 领养态组合），且预估矩形仍与该参与者相交（"碰到边缘"而非"完全脱出"）。
-   */
-  private ownPoolCrossing(shape: any, rect: Rect, target: any): boolean {
-    const targetType = target.businessObject?.$type;
-    if (targetType !== 'bpmn:Participant' && targetType !== 'bpmn:Lane') {
+    if (!canHostChildType(target.businessObject?.$type, shape.businessObject?.$type)) {
       return false;
     }
-    const poolOf = (el: any): any => {
-      let cur = el;
-      while (cur && cur.businessObject?.$type !== 'bpmn:Participant') {
-        cur = cur.parent;
-      }
-      return cur;
-    };
-    const pool = poolOf(target);
-    return !!pool && pool === poolOf(shape) && this.rectsIntersect(rect, pool);
+    return isContainerType(target.businessObject?.$type, target.isExpanded);
   }
 
   private canDelete(context: any): boolean {
     if (!this.bpmnMode.isEditable()) return false;
     const elements: any[] = context.elements ?? (context.element ? [context.element] : []);
-    return elements.length > 0 && !elements.some((e) => this.isRootElement(e));
+    return elements.length > 0 && !elements.some((e) => isRootElement(e));
   }
 
   // ---------- 作用域工具 ----------
@@ -696,17 +534,7 @@ export class BpmnRules extends RuleProvider {
 
   /** 元素归属的参与者作用域（池或根） */
   private poolOf(element: any): any {
-    if (element.businessObject?.$type === 'bpmn:Participant') {
-      return element;
-    }
-    let parent = element.parent;
-    while (parent) {
-      if (parent.businessObject?.$type === 'bpmn:Participant') {
-        return parent;
-      }
-      parent = parent.parent;
-    }
-    return this.canvas.getRootElement();
+    return findAncestorPool(element, true) ?? this.canvas.getRootElement();
   }
 
   /** 池级节点：流程节点（非 lane、非子流程内节点——按画布父链判定） */
@@ -736,10 +564,6 @@ export class BpmnRules extends RuleProvider {
 
   private isBoundaryHost(candidate: any, boundarySource: any): boolean {
     return candidate === boundarySource?.host;
-  }
-
-  private isRootElement(element: any): boolean {
-    return !element.parent && !!element.children;
   }
 }
 

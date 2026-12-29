@@ -37,7 +37,7 @@
 /// <reference path="../types/moddle-xml.d.ts" />
 import { Reader } from 'moddle-xml';
 import type { BpmnModdle } from '../meta/BpmnModdle';
-import type { BpmnNamespaces } from './BpmnNamespaces';
+import type { BpmnNamespaces } from '../meta/BpmnNamespaces';
 
 export interface BpmnParseResult {
   definitions: any;

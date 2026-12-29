@@ -101,6 +101,30 @@ function straightAlignAxis(waypoints: { x: number; y: number }[] | undefined): '
   return null;
 }
 
+/** 递归平移形状及其外部标签、挂靠与容器子元素（含内部连线航点与标签，visited 防重） */
+function shiftSubtree(element: any, axis: 'x' | 'y', delta: number, visited = new Set<any>()): void {
+  if (!element || visited.has(element)) {
+    return;
+  }
+  visited.add(element);
+  if (element.waypoints) {
+    for (const point of element.waypoints) {
+      point[axis] += delta;
+    }
+  } else if (element[axis] !== undefined) {
+    element[axis] += delta;
+  }
+  for (const label of element.labels ?? []) {
+    shiftSubtree(label, axis, delta, visited);
+  }
+  for (const attacher of element.attachers ?? []) {
+    shiftSubtree(attacher, axis, delta, visited);
+  }
+  for (const child of element.children ?? []) {
+    shiftSubtree(child, axis, delta, visited);
+  }
+}
+
 /** 形状点转置：位置轴互换；结构容器宽高随轴换向；标签按中心转置（盒尺寸服务文字度量不变） */
 function transposeShape(shape: any): void {
   if (shape.labelTarget) {
@@ -333,10 +357,7 @@ export class OrientationHandler implements CommandHandler {
         if (Math.abs(delta) < 1) {
           return;
         }
-        target[alignKey] += delta;
-        (target.labels ?? []).forEach((label: any) => {
-          label[alignKey] += delta;
-        });
+        shiftSubtree(target, alignKey, delta);
         moved = true;
       });
     }
@@ -419,13 +440,7 @@ export class OrientationHandler implements CommandHandler {
         if (delta === 0 || (forward >= 0) !== (delta > 0)) {
           return;
         }
-        target[flowKey] = desired;
-        (target.labels ?? []).forEach((label: any) => {
-          label[flowKey] += delta;
-        });
-        (target.attachers ?? []).forEach((attacher: any) => {
-          attacher[flowKey] += delta;
-        });
+        shiftSubtree(target, flowKey, delta);
         moved = true;
       });
     }

@@ -46,7 +46,7 @@ import { rectsEqual, refitLaneBands } from '../util/PoolGeometry';
 import { SIZES, isSubProcessFamily } from '../meta/ElementTypes';
 import type { OrientationService } from '../meta/Orientation';
 import type { SubProcessMembershipBehavior } from './SubProcessMembershipBehavior';
-import { fullyInside, rectsOverlap } from './SubProcessMembershipBehavior';
+import { rectFullyInside, rectsIntersect } from '../util/Geometry';
 
 // 核心 _expand 未进公开类型（d.ts 只暴露 getOffset/getPadding/resize），
 // 原型调用保持继承链上的 this 语义
@@ -105,7 +105,7 @@ export class BpmnAutoResize extends AutoResize {
       && (resolved as any).isExpanded !== false
       && this.membership.detachedSubs.has(resolved)
       && !elements.some((e: any) => e.parent === resolved
-        && rectsOverlap(e, resolved as any) && !fullyInside(e, resolved))) {
+        && rectsIntersect(e, resolved as any) && !rectFullyInside(e, resolved as any))) {
       return;
     }
     let container: any = resolved;

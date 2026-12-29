@@ -98,12 +98,15 @@ export class ExternalLabelBehavior extends CommandInterceptor {
     this.reverted('label.update', (event: any) => syncIfNameChanged(event, false));
     this.reverted('properties.update', (event: any) => syncIfNameChanged(event, true));
 
-    // 程序化移动宿主时标签随动：LabelSupport 只把标签纳入拖拽
-    // （elements.move）闭包，shape.move 单元素路径不带标签——嵌套同 delta
-    // 的 moveShape 命令（postExecute 相内合法）：随宿主命令同栈可整体撤销，
-    // 且标签经命令脏标记触发 DI 的 BPMNLabel.bounds 收敛
+    // 程序化移动单元素宿主时标签随动：LabelSupport 只把标签纳入拖拽
+    // （elements.move）闭包，MoveHelper.moveClosure 对闭包内宿主与标签均传
+    // hints.recurse=false（MoveShapeHandler.moveChildren 移动子流程同理）——
+    // 跳过 recurse===false 与零位移，避免 UI 拖拽/容器整体移动把标签双倍位移
     this.postExecute('shape.move', (event: any) => {
-      const { shape, delta } = event.context;
+      const { shape, delta, hints } = event.context;
+      if (!delta || (delta.x === 0 && delta.y === 0) || hints?.recurse === false) {
+        return;
+      }
       for (const label of shape.labels ?? []) {
         this.modeling.moveShape(label, { x: delta.x, y: delta.y });
       }

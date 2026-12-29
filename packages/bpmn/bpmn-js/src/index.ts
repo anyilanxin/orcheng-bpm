@@ -26,7 +26,7 @@ export { Modeler } from './Modeler';
 export type { ModelerOptions } from './Modeler';
 export { Viewer, NavigatedViewer } from './Viewer';
 export type { ViewerOptions } from './Viewer';
-export type { ModdleExtension } from './xml/BpmnNamespaces';
+export type { ModdleExtension } from './meta/BpmnNamespaces';
 export type { ModelerMode } from './mode/BpmnMode';
 export {
   PlatformModules,

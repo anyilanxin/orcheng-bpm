@@ -31,6 +31,7 @@ import type { OrientationService } from '../meta/Orientation';
 import type { BpmnDocumentState } from '../xml/DocumentState';
 import type { BpmnFactory } from '../factory/BpmnFactory';
 import type { BpmnI18n } from '../i18n/BpmnI18n';
+import { findAncestorPool } from '../util/ModelUtil';
 
 /**
  * 首池语义包装：无协作图上创建第一个参与者 → 生成 <collaboration>、
@@ -66,22 +67,40 @@ export class CollaborationBehavior extends CommandInterceptor {
         : this.bpmnFactory.createProcess({
           name: this.i18n.t('Process {n}', { n: String(existingProcesses.length + 1) })
         });
+      const setup: any = {
+        process,
+        createdProcess: adoptExisting ? null : process,
+        createdCollab: null,
+        applied: true
+      };
       if (!adoptExisting) {
+        process.$parent = this.state.definitions;
         this.state.definitions.rootElements.push(process);
       }
       bo.processRef = process;
 
       if (!this.state.collaboration) {
         const collab = this.bpmnFactory.createCollaboration();
+        collab.$parent = this.state.definitions;
+        const plane = this.state.plane;
+        const root = this.canvas.getRootElement();
+        setup.createdCollab = {
+          collab,
+          oldPlaneTargetId: this.state.planeTargetId,
+          plane,
+          oldPlaneBpmnElement: plane?.bpmnElement,
+          root,
+          oldRootType: root?.type,
+          oldRootBo: root?.businessObject,
+          oldRootDi: root?.di
+        };
         this.state.definitions.rootElements.unshift(collab);
         this.state.planeTargetId = collab.id;
         // 树上平面与画布根同步改指协作（导出 bpmnElement 与语义一致；根原地
         // 换 bo——diagram-js setRootElement 不迁移子元素 gfx/parent，原地改零成本）
-        const plane = this.state.plane;
         if (plane) {
           plane.bpmnElement = collab;
         }
-        const root = this.canvas.getRootElement();
         if (root) {
           root.type = collab.$type;
           root.businessObject = collab;
@@ -90,6 +109,79 @@ export class CollaborationBehavior extends CommandInterceptor {
           }
         }
       }
+      event.context.collabSetup = setup;
+    });
+
+    // redo 对称重放（preExecute 不在 redo 触发）
+    this.on('shape.create', 'executed', (event: any) => {
+      const setup = event.context.collabSetup;
+      if (!setup || setup.applied) {
+        return;
+      }
+      const rootElements = this.state.definitions.rootElements;
+      if (setup.createdProcess) {
+        setup.createdProcess.$parent = this.state.definitions;
+        if (!rootElements.includes(setup.createdProcess)) {
+          rootElements.push(setup.createdProcess);
+        }
+        this.bpmnFactory.reclaim(setup.createdProcess);
+      }
+      event.context.shape.businessObject.processRef = setup.process;
+      if (setup.createdCollab) {
+        const { collab, plane, root } = setup.createdCollab;
+        collab.$parent = this.state.definitions;
+        if (!rootElements.includes(collab)) {
+          rootElements.unshift(collab);
+        }
+        this.bpmnFactory.reclaim(collab);
+        this.state.planeTargetId = collab.id;
+        if (plane) {
+          plane.bpmnElement = collab;
+        }
+        if (root) {
+          root.type = collab.$type;
+          root.businessObject = collab;
+          if (plane) {
+            root.di = plane;
+          }
+        }
+      }
+      setup.applied = true;
+    });
+
+    // undo 对称还原：清理新建的 Process/Collaboration 并恢复平面与画布根
+    this.on('shape.create', 'reverted', (event: any) => {
+      const setup = event.context.collabSetup;
+      if (!setup || !setup.applied) {
+        return;
+      }
+      const rootElements = this.state.definitions.rootElements;
+      event.context.shape.businessObject.processRef = undefined;
+      if (setup.createdProcess) {
+        const idx = rootElements.indexOf(setup.createdProcess);
+        if (idx >= 0) {
+          rootElements.splice(idx, 1);
+        }
+        this.bpmnFactory.destroy(setup.createdProcess);
+      }
+      if (setup.createdCollab) {
+        const { collab, oldPlaneTargetId, plane, oldPlaneBpmnElement, root, oldRootType, oldRootBo, oldRootDi } = setup.createdCollab;
+        const idx = rootElements.indexOf(collab);
+        if (idx >= 0) {
+          rootElements.splice(idx, 1);
+        }
+        this.bpmnFactory.destroy(collab);
+        this.state.planeTargetId = oldPlaneTargetId;
+        if (plane) {
+          plane.bpmnElement = oldPlaneBpmnElement;
+        }
+        if (root) {
+          root.type = oldRootType;
+          root.businessObject = oldRootBo;
+          root.di = oldRootDi;
+        }
+      }
+      setup.applied = false;
     });
 
     this.on('shape.create', 'postExecute', (event: any) => {
@@ -119,8 +211,8 @@ export class CollaborationBehavior extends CommandInterceptor {
       }
     }
     for (const conn of links) {
-      const sourcePool = participantOf(conn.source);
-      const targetPool = participantOf(conn.target);
+      const sourcePool = findAncestorPool(conn.source);
+      const targetPool = findAncestorPool(conn.target);
       if (sourcePool && targetPool && sourcePool !== targetPool) {
         this.modeling.removeConnection(conn);
       }
@@ -167,16 +259,4 @@ export class CollaborationBehavior extends CommandInterceptor {
       }
     }
   }
-}
-
-/** 元素所属参与者（沿父链；根平面元素返回 null） */
-function participantOf(element: any): any | null {
-  let cur = element?.parent;
-  while (cur) {
-    if (cur.businessObject?.$type === 'bpmn:Participant') {
-      return cur;
-    }
-    cur = cur.parent;
-  }
-  return null;
 }

@@ -52,6 +52,7 @@ import {
   type RectLike
 } from '../util/PoolGeometry';
 import { applyRect } from '@orcheng/kernel-shared';
+import { findAncestorPool } from '../util/ModelUtil';
 
 function rectOf(el: any): RectLike {
   return { x: el.x, y: el.y, width: el.width, height: el.height };
@@ -65,14 +66,7 @@ function sortedLanes(participant: any, axis: 'x' | 'y'): any[] {
 }
 
 function findParticipant(element: any): any | null {
-  let current = element;
-  while (current) {
-    if (current.businessObject?.$type === 'bpmn:Participant') {
-      return current;
-    }
-    current = current.parent;
-  }
-  return null;
+  return findAncestorPool(element, true);
 }
 
 /**
@@ -306,12 +300,13 @@ export class AddLaneHandler implements CommandHandler {
 }
 
 export class RemoveLaneHandler implements CommandHandler {
-  static $inject = ['canvas', 'eventBus', 'orientationService'];
+  static $inject = ['canvas', 'eventBus', 'orientationService', 'bpmnFactory'];
 
   constructor(
     private readonly canvas: Canvas,
     private readonly eventBus: EventBus,
-    private readonly orientationService: OrientationService
+    private readonly orientationService: OrientationService,
+    private readonly bpmnFactory: BpmnFactory
   ) {}
 
   execute(context: any): any[] {
@@ -358,6 +353,7 @@ export class RemoveLaneHandler implements CommandHandler {
 
     this.canvas.removeShape(lane);
     this.eventBus.fire('bpmn.lane.removed', { lane });
+    this.bpmnFactory.destroy(lane.businessObject);
     return [participant, ...(context.grown ? [context.grown] : [])];
   }
 
@@ -372,6 +368,7 @@ export class RemoveLaneHandler implements CommandHandler {
     this.canvas.addShape(lane, oldParent ?? participant);
     // 语义/DI 挂接与 execute 对称（BpmnUpdater 经此事件维护常驻树）
     this.eventBus.fire('bpmn.lane.added', { lane });
+    this.bpmnFactory.reclaim(lane.businessObject);
     return [participant, lane, ...(grown ? [grown] : [])];
   }
 }

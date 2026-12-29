@@ -36,6 +36,7 @@ import type { OrientationService } from '../meta/Orientation';
 import { syncEdgeDi, syncLabelBoundsDi, syncShapeDi } from '../xml/DiMapper';
 import { isSubProcessFamily } from '../meta/ElementTypes';
 import { isArtifactType } from '../util/ModelUtil';
+import { syncLaneMembership } from './LaneMembershipSync';
 
 export class BpmnUpdater extends CommandInterceptor {
   static $inject = ['eventBus', 'bpmnDocumentState', 'bpmnFactory', 'orientationService'];
@@ -117,14 +118,33 @@ export class BpmnUpdater extends CommandInterceptor {
       this.unwireConnection(connection);
     });
 
-    for (const hook of ['connection.reconnectStart', 'connection.reconnectEnd']) {
-      this.on(hook, 'executed', (event: any) => {
-        const context = event.context;
-        const connection = context.connection;
-        this.unwireConnection(connection, { keepSemanticParent: true });
-        this.wireConnection(connection, connection.source, connection.target, { skipAdopt: true });
-      });
-    }
+    this.on('connection.reconnect', 'executed', (event: any) => {
+      const context = event.context;
+      const connection = context.connection;
+      const bo = connection.businessObject;
+      const prevSourceBo = bo?.sourceRef;
+      // 重连离开原源节点且该连线为原源节点默认流出线时，清理 default 引用并记住以备 revert 恢复
+      if (
+        bo?.$type === 'bpmn:SequenceFlow' &&
+        prevSourceBo &&
+        prevSourceBo !== connection.source?.businessObject &&
+        prevSourceBo.default === bo
+      ) {
+        context.oldDefaultSource = prevSourceBo;
+        prevSourceBo.default = undefined;
+      }
+      this.unwireConnection(connection, { keepSemanticParent: true });
+      this.wireConnection(connection, connection.source, connection.target, { skipAdopt: true });
+    });
+    this.on('connection.reconnect', 'reverted', (event: any) => {
+      const context = event.context;
+      const connection = context.connection;
+      this.unwireConnection(connection, { keepSemanticParent: true });
+      this.wireConnection(connection, connection.source, connection.target, { skipAdopt: true });
+      if (context.oldDefaultSource) {
+        context.oldDefaultSource.default = connection.businessObject;
+      }
+    });
 
     // 删除语义同步挂底层命令（shape.delete/connection.delete）而非顶层聚合
     // （elements.delete）：删形状时 DeleteShapeHandler.preExecute 把进出连线与
@@ -136,6 +156,12 @@ export class BpmnUpdater extends CommandInterceptor {
       if (connection.labelTarget) {
         return;
       }
+      const bo = connection.businessObject;
+      const sourceBo = bo?.sourceRef;
+      if (bo?.$type === 'bpmn:SequenceFlow' && sourceBo?.default === bo) {
+        event.context.oldDefaultSource = sourceBo;
+        sourceBo.default = undefined;
+      }
       this.unwireConnection(connection);
       this.bpmnFactory.destroy(connection.businessObject);
     });
@@ -146,6 +172,9 @@ export class BpmnUpdater extends CommandInterceptor {
       }
       this.detachDi(connection);
       this.wireConnection(connection, connection.source, connection.target);
+      if (event.context.oldDefaultSource) {
+        event.context.oldDefaultSource.default = connection.businessObject;
+      }
       this.ensureEdgeDi(connection);
       this.bpmnFactory.reclaim(connection.businessObject);
     });
@@ -185,7 +214,7 @@ export class BpmnUpdater extends CommandInterceptor {
           this.syncDi(element);
         }
       }
-      this.syncLaneMembership(event.elements);
+      syncLaneMembership(event.elements);
     });
 
     // 泳道命令直走 canvas.addShape（不经 shape.create），语义挂接/DI 挂摘
@@ -210,20 +239,22 @@ export class BpmnUpdater extends CommandInterceptor {
     let laneSet: any;
     const parentBo = lane.parent?.businessObject;
     if (parentBo?.$type === 'bpmn:Lane') {
-      laneSet = parentBo.childLaneSet ??= this.bpmnFactory.createLaneSet();
+      if (!parentBo.childLaneSet) {
+        laneSet = this.bpmnFactory.createLaneSet();
+        laneSet.$parent = parentBo;
+        parentBo.childLaneSet = laneSet;
+      } else {
+        laneSet = parentBo.childLaneSet;
+      }
     } else {
       const process = parentBo?.$type === 'bpmn:Participant' ? parentBo.processRef : null;
       if (!process) {
         return;
       }
       laneSet = process.laneSets?.[0] ?? this.bpmnFactory.createLaneSet();
-      if (!process.laneSets?.includes(laneSet)) {
-        (process.laneSets ??= []).push(laneSet);
-      }
+      attachChild(process, 'laneSets', laneSet);
     }
-    if (!laneSet.lanes.includes(bo)) {
-      laneSet.lanes.push(bo);
-    }
+    attachChild(laneSet, 'lanes', bo);
   }
 
   private orphanLane(lane: any): void {
@@ -252,107 +283,6 @@ export class BpmnUpdater extends CommandInterceptor {
     };
     for (const process of this.state.processes()) {
       walk(process);
-    }
-  }
-
-  /**
-   * 泳道归属重算：lane.flowNodeRef 按几何（元素中心落带）整池重算——
-   * 元素移动、带插入/分割/删除/滑动后统一收敛，撤销同样经 elements.changed
-   * 回到正确归属（纯派生状态，无需进命令栈）。子泳道（childLaneSet）不参与
-   * 几何重算（本组件不支持嵌套泳道创建，保持导入语义原样）。
-   */
-  private syncLaneMembership(elements: any[]): void {
-    // 池聚合：同批变更元素按所属池分组处理
-    const pools = new Map<any, any[]>();
-    for (const element of elements) {
-      let parent = element;
-      while (parent) {
-        if (parent.businessObject?.$type === 'bpmn:Participant') {
-          const bucket = pools.get(parent) ?? [];
-          bucket.push(element);
-          pools.set(parent, bucket);
-          break;
-        }
-        parent = parent.parent;
-      }
-    }
-    for (const [pool, changed] of pools) {
-      const lanes = (pool.children ?? []).filter((c: any) => c.businessObject?.$type === 'bpmn:Lane');
-      if (lanes.length === 0) {
-        continue;
-      }
-      // 带界/池体几何变化会整体改变带内归属 → 全池重算（原语义不变）；
-      // 普通节点移动只影响自身进出道 → 单点差分（热路径：每次命令收尾必经，
-      // 原实现全池 O(道×节点) 重扫）
-      const bandChanged = changed.some(
-        (e: any) => e === pool || e.businessObject?.$type === 'bpmn:Lane'
-      );
-      if (bandChanged) {
-        this.recomputePoolMembership(pool, lanes);
-        continue;
-      }
-      for (const element of changed) {
-        const bo = element.businessObject;
-        if (
-          !bo ||
-          element.waypoints ||
-          element.labelTarget ||
-          typeof bo.$instanceOf !== 'function' ||
-          !bo.$instanceOf('bpmn:FlowNode')
-        ) {
-          continue;
-        }
-        const cx = element.x + element.width / 2;
-        const cy = element.y + element.height / 2;
-        const inside = (lane: any): boolean =>
-          cx >= lane.x && cx <= lane.x + lane.width && cy >= lane.y && cy <= lane.y + lane.height;
-        const geometric = lanes.find(inside);
-        const registered = lanes.find((lane: any) => (lane.businessObject.flowNodeRef ?? []).includes(bo));
-        if (geometric === registered) {
-          continue;
-        }
-        if (registered) {
-          removeFrom(registered.businessObject.flowNodeRef, bo);
-        }
-        if (geometric) {
-          (geometric.businessObject.flowNodeRef ??= []).push(bo);
-        }
-      }
-    }
-  }
-
-  /** 全池泳道归属重算：按几何中心落带重建每条道的 flowNodeRef（带界变化路径） */
-  private recomputePoolMembership(pool: any, lanes: any[]): void {
-    // 落池元素以池为父、落道元素以道为父（moveShape 目标可为道），统一按
-    // 池的后代收集流节点做几何归属
-    const nodes: any[] = [];
-    const collect = (container: any): void => {
-      for (const child of container.children ?? []) {
-        if (child.businessObject?.$type === 'bpmn:Lane') {
-          collect(child);
-          continue;
-        }
-        if (
-          !child.waypoints &&
-          !child.labelTarget &&
-          child.businessObject &&
-          typeof child.businessObject.$instanceOf === 'function' &&
-          child.businessObject.$instanceOf('bpmn:FlowNode')
-        ) {
-          nodes.push(child);
-        }
-      }
-    };
-    collect(pool);
-    for (const lane of lanes) {
-      const members = nodes.filter(
-        (n: any) =>
-          n.x + n.width / 2 >= lane.x &&
-          n.x + n.width / 2 <= lane.x + lane.width &&
-          n.y + n.height / 2 >= lane.y &&
-          n.y + n.height / 2 <= lane.y + lane.height
-      );
-      lane.businessObject.flowNodeRef = members.map((n: any) => n.businessObject);
     }
   }
 
@@ -472,8 +402,8 @@ export class BpmnUpdater extends CommandInterceptor {
 
     if (type === 'bpmn:Participant') {
       const collab = this.state.collaboration;
-      if (collab && !collab.participants.includes(bo)) {
-        collab.participants.push(bo);
+      if (collab) {
+        attachChild(collab, 'participants', bo);
       }
       return;
     }
@@ -489,8 +419,8 @@ export class BpmnUpdater extends CommandInterceptor {
     }
     if (type === 'bpmn:MessageFlow') {
       const collab = this.state.collaboration;
-      if (collab && !collab.messageFlows.includes(bo)) {
-        collab.messageFlows.push(bo);
+      if (collab) {
+        attachChild(collab, 'messageFlows', bo);
       }
       return;
     }
@@ -501,15 +431,13 @@ export class BpmnUpdater extends CommandInterceptor {
     // 当前根就是平面根，身份比较会把平面内注记误挂到协作上
     if (isArtifactType(type)) {
       if (shape.parent?.businessObject?.$type === 'bpmn:Collaboration' && this.state.collaboration) {
-        if (!this.state.collaboration.artifacts.includes(bo)) {
-          this.state.collaboration.artifacts.push(bo);
-        }
+        attachChild(this.state.collaboration, 'artifacts', bo);
       } else {
-        (parentBo.artifacts ??= []).push(bo);
+        attachChild(parentBo, 'artifacts', bo);
       }
       return;
     }
-    (parentBo.flowElements ??= []).push(bo);
+    attachChild(parentBo, 'flowElements', bo);
   }
 
   private orphan(shape: any): void {
@@ -549,7 +477,7 @@ export class BpmnUpdater extends CommandInterceptor {
 
   private syncAfterMove(shape: any): void {
     const bo = shape.businessObject;
-    if (!bo) {
+    if (!bo || shape.labelTarget) {
       return;
     }
     if (bo.$type === 'bpmn:BoundaryEvent') {
@@ -567,9 +495,9 @@ export class BpmnUpdater extends CommandInterceptor {
       }
       if (bo.$type !== 'bpmn:Participant') {
         if (isArtifact) {
-          (parentBo.artifacts ??= []).push(bo);
+          attachChild(parentBo, 'artifacts', bo);
         } else {
-          (parentBo.flowElements ??= []).push(bo);
+          attachChild(parentBo, 'flowElements', bo);
         }
       }
     }
@@ -610,7 +538,7 @@ export class BpmnUpdater extends CommandInterceptor {
         bo.$type === 'bpmn:DataInputAssociation' ? target.businessObject : source.businessObject;
       const listName =
         bo.$type === 'bpmn:DataInputAssociation' ? 'dataInputAssociations' : 'dataOutputAssociations';
-      (activityBo[listName] ??= []).push(bo);
+      attachChild(activityBo, listName, bo);
       // XSD：数据关联是活动的子元素（tActivity.dataInput/OutputAssociation），不进 flowElements
       return;
     }
@@ -693,6 +621,14 @@ export class BpmnUpdater extends CommandInterceptor {
     }
     return containers;
   }
+}
+
+function attachChild(parentBo: any, key: string, childBo: any): void {
+  const list = (parentBo[key] ??= []);
+  if (!list.includes(childBo)) {
+    list.push(childBo);
+  }
+  childBo.$parent = parentBo;
 }
 
 function removeFrom(list: any[] | undefined, item: any): void {

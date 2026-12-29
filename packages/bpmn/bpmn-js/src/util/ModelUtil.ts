@@ -24,6 +24,7 @@
  * 判型与取业务对象，不各自触碰内部结构。
  */
 import type { StartEventHostContext } from '../meta/ElementTypes';
+import { isSubProcessFamily } from '../meta/ElementTypes';
 
 /**
  * 画布元素 → 业务对象；裸 moddle 元素（面板等插件会直接传业务对象进来）
@@ -152,4 +153,40 @@ export function isArtifactType(type: string | undefined | null): boolean {
 /** 纯形状制品二元判定（Group/TextAnnotation，不含连线形态 Association）：建图侧识别制品形状用 */
 export function isAnnotationArtifact(type: string | undefined | null): boolean {
   return type === 'bpmn:Group' || type === 'bpmn:TextAnnotation';
+}
+
+/** 沿父链查找所属参与者（池）；includeSelf 为 true 时若自身即为池则返回自身 */
+export function findAncestorPool(element: any, includeSelf = false): any | null {
+  let cur = includeSelf ? element : element?.parent;
+  while (cur) {
+    if (cur.businessObject?.$type === 'bpmn:Participant') {
+      return cur;
+    }
+    cur = cur.parent;
+  }
+  return null;
+}
+
+/** 元素所属直接流容器（跳过泳道；遇子流程族/池即停；无则回退 rootFallback） */
+export function findFlowContainer(element: any, rootFallback: any = null): any | null {
+  let cur = element?.parent;
+  while (cur) {
+    const pt = cur.businessObject?.$type;
+    if (isSubProcessFamily(pt) || pt === 'bpmn:Participant') {
+      return cur;
+    }
+    cur = cur.parent;
+  }
+  return rootFallback;
+}
+
+/** 容器允许承载的子元素类型（单一真相源：BPMN 2.0.2 §10.3.2 AdHocSubProcess 禁止 Start/End） */
+export function canHostChildType(
+  containerType: string | undefined | null,
+  childType: string | undefined | null
+): boolean {
+  if (containerType === 'bpmn:AdHocSubProcess') {
+    return childType !== 'bpmn:StartEvent' && childType !== 'bpmn:EndEvent';
+  }
+  return true;
 }

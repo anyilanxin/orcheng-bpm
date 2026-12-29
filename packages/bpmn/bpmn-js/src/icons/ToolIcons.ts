@@ -29,7 +29,7 @@
  * 子流程折叠钮：盒内 +/-（规范折叠标记语义）。
  * 入口机制（toolIconHtml/toolEntryHtml）由 @orcheng/kernel-shared 共享。
  */
-import { iconSetAsset } from './IconSet';
+import { iconSetAsset } from '../render/IconSet';
 import { createToolIcons } from '@orcheng/kernel-shared';
 
 const S = 'fill="none" stroke="currentColor" stroke-width="1.5"';

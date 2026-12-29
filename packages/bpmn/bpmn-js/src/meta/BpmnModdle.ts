@@ -37,7 +37,7 @@ import dcDescriptor from 'bpmn-moddle/resources/bpmn/json/dc.json';
 import diDescriptor from 'bpmn-moddle/resources/bpmn/json/di.json';
 import biocDescriptor from 'bpmn-moddle/resources/bpmn-io/json/bioc.json';
 import orchengDescriptor from '@orcheng/orcheng-bpmn-moddle/resources/orcheng.json';
-import type { ModdleExtension } from '../xml/BpmnNamespaces';
+import type { ModdleExtension } from './BpmnNamespaces';
 
 export class BpmnModdle {
   static $inject = ['config.moddleExtensions', 'bpmnIds'];

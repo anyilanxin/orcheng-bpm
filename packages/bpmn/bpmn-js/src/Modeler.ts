@@ -29,7 +29,7 @@ import Diagram from 'diagram-js';
 import type { ModuleDeclaration } from 'didi';
 import { BpmnModules, PlatformModules } from './modules';
 import type { BpmnDocumentState } from './xml/DocumentState';
-import type { ModdleExtension } from './xml/BpmnNamespaces';
+import type { ModdleExtension } from './meta/BpmnNamespaces';
 import type { BpmnMode, ModelerMode } from './mode/BpmnMode';
 import type { DefinitionsSemantic } from './Types';
 

@@ -26,6 +26,8 @@ import type EventBus from 'diagram-js/lib/core/EventBus';
 import type Canvas from 'diagram-js/lib/core/Canvas';
 import type ElementRegistry from 'diagram-js/lib/core/ElementRegistry';
 import { isContainerType } from '../meta/ElementTypes';
+import { rectsIntersect, shiftedRect } from '../util/Geometry';
+import { findAncestorPool } from '../util/ModelUtil';
 
 /**
  * 拖放悬停目标归一：diagram-js 把悬停命中元素直接当放置目标（Create/Move
@@ -78,7 +80,7 @@ export class DropTargetBehavior {
       // 落点被拒弹回。跨池拖动悬停他池/其泳道时不进此分支
       if (!hover.parent) {
         const pool = sharedOriginPool(dragging);
-        if (pool && dragging.every((s: any) => rectsOverlap(shiftedBy(s, event.context?.delta), pool))) {
+        if (pool && dragging.every((s: any) => rectsIntersect(shiftedRect(s, event.context?.delta), pool))) {
           event.hover = pool;
           return;
         }
@@ -140,29 +142,11 @@ function isDropContainer(element: any): boolean {
 function sharedOriginPool(dragging: any[]): any | null {
   let pool: any = null;
   for (const s of dragging) {
-    let cur = s?.parent;
-    while (cur && cur.businessObject?.$type !== 'bpmn:Participant') {
-      cur = cur.parent;
-    }
+    const cur = findAncestorPool(s);
     if (!cur || (pool && cur !== pool)) {
       return null;
     }
     pool = cur;
   }
   return pool;
-}
-
-/** 拖拽投影矩形：元素当前边界 + 拖拽增量（缺省零增量——激活探测不带 delta） */
-function shiftedBy(shape: any, delta: any): { x: number; y: number; width: number; height: number } {
-  return {
-    x: shape.x + (delta?.x ?? 0),
-    y: shape.y + (delta?.y ?? 0),
-    width: shape.width,
-    height: shape.height
-  };
-}
-
-/** 严格相交（贴边不算——贴边拖拽仍由原池落点与扩池语义接管） */
-function rectsOverlap(a: { x: number; y: number; width: number; height: number }, b: any): boolean {
-  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 }

@@ -37,6 +37,7 @@ import type { BpmnElementTypes } from '../meta/ElementTypes';
 import { UpdatePropertiesHandler, UpdateLabelHandler, UpdateModdlePropertiesHandler, FlowSwitchTypeHandler } from './UpdateHandlers';
 import { ReplaceElementHandler } from './ReplaceElementHandler';
 import { AddLaneHandler, RemoveLaneHandler, assertAddLaneAllowed, assertRemoveLaneAllowed } from './LaneHandlers';
+import { SetPoolFilledHandler, EmptyPoolHandler } from './PoolStateHandler';
 import { OrientationHandler } from './OrientationHandler';
 import { SetColorHandler, type ElementColors } from './ColorHandler';
 import type { ModelOrientation } from '../meta/Orientation';
@@ -75,6 +76,18 @@ export class BpmnModeling extends Modeling {
     commandStack.registerHandler('orientation.set', OrientationHandler as any);
     commandStack.registerHandler('element.setColor', SetColorHandler as any);
     commandStack.registerHandler('flow.switchType', FlowSwitchTypeHandler as any);
+    commandStack.registerHandler('pool.setFilled', SetPoolFilledHandler as any);
+    commandStack.registerHandler('pool.empty', EmptyPoolHandler as any);
+  }
+
+  /** 空泳道 → 非空泳道（单步可撤销原子命令） */
+  setPoolFilled(participant: any): void {
+    this.stack.execute('pool.setFilled', { participant });
+  }
+
+  /** 非空泳道 → 空泳道（单步可撤销原子命令） */
+  emptyPool(participant: any): void {
+    this.stack.execute('pool.empty', { participant });
   }
 
   /**
@@ -159,6 +172,15 @@ export class BpmnModeling extends Modeling {
       !EventDefinitions.definitionType(target.eventSymbol)
     ) {
       throw new Error(`未知事件定义符号：${target.eventSymbol}`);
+    }
+    if (
+      target.type === 'bpmn:AdHocSubProcess' &&
+      element.isExpanded === false &&
+      (element.businessObject?.flowElements ?? []).some(
+        (f: any) => f.$type === 'bpmn:StartEvent' || f.$type === 'bpmn:EndEvent'
+      )
+    ) {
+      throw new Error('折叠子流程平面内包含 StartEvent/EndEvent，禁止直接替换为 AdHocSubProcess（BPMN 2.0.2 §10.3.2）');
     }
     this.stack.execute('bpmnReplace', { element, target });
     return element;

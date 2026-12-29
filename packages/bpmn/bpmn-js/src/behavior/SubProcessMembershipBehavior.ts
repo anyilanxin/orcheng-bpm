@@ -7,6 +7,7 @@
 import CommandInterceptor from 'diagram-js/lib/command/CommandInterceptor';
 import type Modeling from 'diagram-js/lib/features/modeling/Modeling';
 import { isSubProcessFamily } from '../meta/ElementTypes';
+import { rectFullyInside, rectsIntersect } from '../util/Geometry';
 
 /** 连线跨界判定用：container 是否在 el 的父链上（含 el 自身——挂子流程本体的关联也算在内侧） */
 function inChain(el: any, container: any): boolean {
@@ -16,20 +17,6 @@ function inChain(el: any, container: any): boolean {
     }
   }
   return false;
-}
-
-/** 两矩形有面积交集（贴边共边不算——2026-11-04 二轮定规：骑跨边线=扩容，
- * 完全脱出（无交集）才脱离；与 BpmnRules.rectsIntersect 同语义，行为层单源） */
-export function rectsOverlap(a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }): boolean {
-  return a.x < b.x + b.width && a.x + a.width > b.x
-    && a.y < b.y + b.height && a.y + a.height > b.y;
-}
-
-export function fullyInside(shape: any, container: any): boolean {
-  return shape.x >= container.x
-    && shape.y >= container.y
-    && shape.x + shape.width <= container.x + container.width
-    && shape.y + shape.height <= container.y + container.height;
 }
 
 /**
@@ -112,7 +99,7 @@ export class SubProcessMembershipBehavior extends CommandInterceptor {
     // ⓪ 骑跨回落（2026-11-05 用户定规三轮「只要停留在边线上就扩边」）：基座
     // 移动按元素中心选落点父级——过半在外（中心越出）即被换父到根，但只要
     // 与原子流程仍有面积交集就该留守扩边；拉回最内层仍交叠的旧子流程
-    if (from && rectsOverlap(shape, from) && !fullyInside(shape, from)) {
+    if (from && rectsIntersect(shape, from) && !rectFullyInside(shape, from)) {
       const pulled = this.pullBackInto(shape, from);
       if (pulled) {
         return;
@@ -121,17 +108,17 @@ export class SubProcessMembershipBehavior extends CommandInterceptor {
     // ① 上爬脱离：仅完全脱出（与子流程无任何面积交集）——骑跨边线者留守，
     // 由 AutoResize 边框外延罩住（2026-11-04 二轮定规「拖到边线上触发扩容」）
     let target: any = shape.parent;
-    while (isExpandedSubProcess(target) && !rectsOverlap(shape, target)) {
+    while (isExpandedSubProcess(target) && !rectsIntersect(shape, target)) {
       target = target.parent;
     }
     // ② 下探收养：同层内完整装下的最小展开子流程（最小者=最内层）。
-    // 必须排除自身：整装自含 fullyInside(自身,自身) 恒真，误纳会把容器
+    // 必须排除自身：整装自含 rectFullyInside(自身,自身) 恒真，误纳会把容器
     // 父级指到自己（自引用环，画布树遍历死循环——移动展开子流程本体
     // 整机卡死的根因）
     for (;;) {
       let best: any = null;
       for (const child of target.children ?? []) {
-        if (child !== shape && isExpandedSubProcess(child) && fullyInside(shape, child)
+        if (child !== shape && isExpandedSubProcess(child) && rectFullyInside(shape, child)
           && (!best || child.width * child.height < best.width * best.height)) {
           best = child;
         }
@@ -167,7 +154,7 @@ export class SubProcessMembershipBehavior extends CommandInterceptor {
     for (;;) {
       let best: any = null;
       for (const child of target.children ?? []) {
-        if (child !== shape && isExpandedSubProcess(child) && fullyInside(shape, child)
+        if (child !== shape && isExpandedSubProcess(child) && rectFullyInside(shape, child)
           && (!best || child.width * child.height < best.width * best.height)) {
           best = child;
         }

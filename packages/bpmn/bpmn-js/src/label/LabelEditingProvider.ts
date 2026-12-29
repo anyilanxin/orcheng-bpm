@@ -43,13 +43,11 @@ import {
   EXTERNAL_FONT,
   INTERNAL_FONT
 } from '../label/LabelGeometry';
-import { SIZES } from '../meta/ElementTypes';
+import { SIZES, type BpmnElementTypes } from '../meta/ElementTypes';
 import type TextUtil from 'diagram-js/lib/util/Text';
 import type Canvas from 'diagram-js/lib/core/Canvas';
 import type { BpmnMode } from '../mode/BpmnMode';
 import type { OrientationService } from '../meta/Orientation';
-
-const INTERNAL_TYPES = /^bpmn:(Task|UserTask|ServiceTask|ScriptTask|ManualTask|SendTask|ReceiveTask|BusinessRuleTask|CallActivity|SubProcess|Transaction|AdHocSubProcess)/;
 
 /** 编辑框最小宽（模型像素）：窄标签输入不逐字折行 */
 const EDIT_MIN_WIDTH = 46;
@@ -133,7 +131,7 @@ interface ActivateContext {
 }
 
 export class BpmnLabelEditingProvider {
-  static $inject = ['directEditing', 'canvas', 'textRenderer', 'modeling', 'bpmnMode', 'orientationService'];
+  static $inject = ['directEditing', 'canvas', 'textRenderer', 'modeling', 'bpmnMode', 'orientationService', 'bpmnElementTypes'];
 
   constructor(
     directEditing: any,
@@ -141,7 +139,8 @@ export class BpmnLabelEditingProvider {
     private readonly textUtil: TextUtil,
     private readonly modeling: any,
     private readonly bpmnMode: BpmnMode,
-    private readonly orientationService: OrientationService
+    private readonly orientationService: OrientationService,
+    private readonly elementTypes: BpmnElementTypes
   ) {
     directEditing.registerProvider(this);
   }
@@ -208,7 +207,7 @@ export class BpmnLabelEditingProvider {
       return this.toViewport(box, text, { ...EXTERNAL_FONT, ...TRANSPARENT_STYLE, textAlign: 'left' }, {});
     }
 
-    if (INTERNAL_TYPES.test(bo.$type)) {
+    if (this.elementTypes.shapeMeta(bo.$type)?.labelMode === 'internal') {
       // 展开子流程族=顶带锚：编辑框与渲染 'top' 标签带同位（internalCard），
       // 内容顶流与 center-top 同构（勿 centerVertically）；池/道/展开子流程/
       // 注记为隐形框（透明背景）——编辑期已渲染标签由 LabelBehavior 藏去，

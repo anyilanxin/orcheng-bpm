@@ -52,7 +52,7 @@ import {
   NON_INTERRUPTING_DASH,
   type StyleTheme
 } from './Symbols';
-import type { IconSetKey } from '../icons/IconSet';
+import type { IconSetKey } from './IconSet';
 import { loopKindOf } from '../meta/LoopCharacteristics';
 import {
   internalLabelBox,

@@ -26,7 +26,7 @@
  */
 import type { BpmnElementTypes } from '../meta/ElementTypes';
 import { metaId } from '../meta/ElementTypes';
-import { isEventSubProcess } from '../util/ModelUtil';
+import { isEventSubProcess, canHostChildType } from '../util/ModelUtil';
 import type { AppendPreview } from '../behavior/AppendPreview';
 import { BpmnAlignMenuProvider } from './BpmnAlignMenuProvider';
 import { BpmnAppendMenuProvider, BpmnFlowTypeMenuProvider } from './BpmnElementMenuProvider';
@@ -139,7 +139,10 @@ export class BpmnContextPadProvider {
       && !isEventSubProcess(element);
     if (appendableFlowNode) {
       const family = this.elementTypes.family(type);
-      const appendTargets = APPENDABLE_BY_FAMILY[family ?? ''] ?? ['bpmn:Task'];
+      const hostType = element.parent?.businessObject?.$type;
+      const appendTargets = (APPENDABLE_BY_FAMILY[family ?? ''] ?? ['bpmn:Task']).filter(
+        (t) => canHostChildType(hostType, t)
+      );
       for (const targetType of appendTargets) {
         const metas = this.elementTypes.paletteShapeEntries().filter((m) => m.type === targetType);
         // 中间事件取无符号的普通款（追加总是独立中间事件，符号变体走替换/弹框）
@@ -221,7 +224,7 @@ export class BpmnContextPadProvider {
     // ---- 替换（可替换族）：pad 锚定（与追加/创建弹框同锚；切换钮重开亦用此锚） ----
     // SubProcess 折叠/展开替换（同族同型不同尺寸）——可替换族直接查注册表
     const laneLike = type === 'bpmn:Participant' || type === 'bpmn:Lane';
-    if (this.elementTypes.shapeMeta(type)?.replaceFamily || laneLike) {
+    if ((this.elementTypes.shapeMeta(type)?.replaceFamily || laneLike) && !this.popupMenu.isEmpty(element, 'bpmn-replace')) {
       entries['replace'] = {
         group: 'edit',
         html: toolEntryHtml('wrench', 18, this.elementTypes.toolFillOf('wrench')),

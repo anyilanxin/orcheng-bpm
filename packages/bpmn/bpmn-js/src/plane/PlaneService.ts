@@ -66,11 +66,20 @@ export class PlaneService {
       this.syncBoReferences(event.context.element);
     });
     // 删除带平面子流程：摘 diagrams（含嵌套平面，记原序）+ 摘画布平面根；
-    // 撤销按原序插回，平面视图下次下钻按树重建
+    // 撤销按原序插回，平面视图下次下钻按树重建；同时听 shape.delete 覆盖
+    // 嵌套删除（删池/替换等非顶层 elements.delete 路径）
     this.eventBus.on('commandStack.elements.delete.postExecuted', (event: any) => {
-      this.discardPlanes(event.context);
+      this.discardPlanes(event.context, event.context.elements ?? []);
     });
     this.eventBus.on('commandStack.elements.delete.reverted', (event: any) => {
+      this.restorePlanes(event.context);
+    });
+    this.eventBus.on('commandStack.shape.delete.postExecuted', (event: any) => {
+      if (event.context.shape) {
+        this.discardPlanes(event.context, [event.context.shape]);
+      }
+    });
+    this.eventBus.on('commandStack.shape.delete.reverted', (event: any) => {
       this.restorePlanes(event.context);
     });
     // 撤销创建子流程：其专属平面图（曾下钻建过内容才有）随 bo 一并从语义树
@@ -181,9 +190,9 @@ export class PlaneService {
    * 记原序（同一命令上下文，撤销对称），画布平面根连内容整体摘除——语义子树
    * 随根 bo 不可达不再序列化，悬空 plane bpmnElement 不残留 XML。
    */
-  private discardPlanes(context: any): void {
+  private discardPlanes(context: any, elements: any[]): void {
     const removed: { diagram: any; index: number }[] = (context.planeDiagramsRemoved ??= []);
-    for (const element of context.elements ?? []) {
+    for (const element of elements) {
       const bo = element?.businessObject;
       if (!bo || element.waypoints || element.labelTarget || !isSubProcessFamily(bo.$type)) {
         continue;
@@ -196,6 +205,7 @@ export class PlaneService {
           if (diagram.plane?.bpmnElement === subBo) {
             diagrams.splice(i, 1);
             removed.push({ diagram, index: i });
+            i--;
           }
         }
         const root = this.roots.get(subBo.id);
