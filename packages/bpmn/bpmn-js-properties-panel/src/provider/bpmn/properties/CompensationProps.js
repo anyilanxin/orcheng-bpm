@@ -67,7 +67,7 @@ function WaitForCompletion(props) {
   const compensateEventDefinition = getCompensateEventDefinition(element);
 
   const getValue = () => {
-    return compensateEventDefinition.get('waitForCompletion');
+    return compensateEventDefinition.get('waitForCompletion') !== false;
   };
 
   const setValue = (value) => {
@@ -150,7 +150,10 @@ function ActivityRef(props) {
 // helper /////////////////////////
 
 function getFlowElements(element, type) {
-  const { flowElements } = element;
+  const flowElements = element && element.flowElements;
+  if (!Array.isArray(flowElements)) {
+    return [];
+  }
   return flowElements.filter(function(flowElement) {
     return is(flowElement, type);
   });
@@ -193,8 +196,7 @@ function hasCompensationEventAttached(activity, boundaryEvents) {
  * @returns {Boolean}
  */
 function canBeCompensated(activity, boundaryEvents) {
-  return is(activity, 'bpmn:CallActivity') ||
-    (is(activity, 'bpmn:SubProcess') && !activity.triggeredByEvent && !activity.isForCompensation) ||
+  return (is(activity, 'bpmn:SubProcess') && !activity.triggeredByEvent && !activity.isForCompensation) ||
     hasCompensationEventAttached(activity, boundaryEvents);
 }
 

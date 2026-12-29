@@ -307,7 +307,7 @@ export class BpmnRenderer extends BaseRenderer {
     const bo = shape.businessObject;
     drawActivityMarkerRow(visuals, shape, {
       loop: loopKindOf(bo) ?? undefined,
-      compensation: bo.forCompensation === true,
+      compensation: bo.isForCompensation === true,
       ...extra
     }, theme);
   }
@@ -335,8 +335,9 @@ export class BpmnRenderer extends BaseRenderer {
     }
 
     // 带末端箭头的类型：线段终点与箭头尖端一起后退（避开目标描边带）。
+    // Association 仅在显式定向（One/Both）时带箭头，无向关联保持零退距。
     // 退距不超过末段一半，防短末段时 tip 越过 prev 导致箭头翻转 180°。
-    const hasArrow = BpmnRenderer.ENDPOINT_DECORATORS.has(bo.$type);
+    const hasArrow = BpmnRenderer.hasTargetArrow(bo);
     const segLen = Math.hypot(last.x - prev.x, last.y - prev.y);
     const angle = segLen >= 0.5 ? Math.atan2(last.y - prev.y, last.x - prev.x) : 0;
     const retreat = Math.min(ARROW_TIP_RETREAT, segLen * 0.5);
@@ -388,6 +389,20 @@ export class BpmnRenderer extends BaseRenderer {
       (r, g, { tip, angle, stroke }) => r.appendOpenArrow(g, tip, angle, stroke)
     ],
     [
+      'bpmn:Association',
+      (r, g, { points, tip, angle, stroke, bo }) => {
+        if (bo.associationDirection === 'One' || bo.associationDirection === 'Both') {
+          r.appendOpenArrow(g, tip, angle, stroke);
+        }
+        if (bo.associationDirection === 'Both' && points.length >= 2) {
+          const first = points[0];
+          const next = points.slice(1).find((p: any) => Math.hypot(p.x - first.x, p.y - first.y) >= 0.5) ?? first;
+          const startAngle = Math.atan2(first.y - next.y, first.x - next.x);
+          r.appendOpenArrow(g, first, startAngle, stroke);
+        }
+      }
+    ],
+    [
       'bpmn:SequenceFlow',
       (r, g, { points, tip, angle, stroke, bo }) => {
         r.appendFilledArrow(g, tip, angle, stroke);
@@ -405,6 +420,13 @@ export class BpmnRenderer extends BaseRenderer {
       }
     ]
   ]);
+
+  private static hasTargetArrow(bo: any): boolean {
+    if (bo.$type === 'bpmn:Association') {
+      return bo.associationDirection === 'One' || bo.associationDirection === 'Both';
+    }
+    return BpmnRenderer.ENDPOINT_DECORATORS.has(bo.$type);
+  }
 
   private static endpointDecorators(bo: any) {
     return BpmnRenderer.ENDPOINT_DECORATORS.get(bo.$type) ?? null;
@@ -537,7 +559,7 @@ export class BpmnRenderer extends BaseRenderer {
     }
     drawActivityMarkerRow(visuals, shape, {
       loop: loopKind ?? undefined,
-      compensation: bo.forCompensation === true,
+      compensation: bo.isForCompensation === true,
       collapsed: shape.isExpanded === false
     }, theme);
     this.drawInternalLabel(visuals, shape, shape.isExpanded === false ? 'middle' : 'top');

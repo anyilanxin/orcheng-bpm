@@ -118,6 +118,7 @@ import { BpmnAlignMenuProvider } from './provider/BpmnAlignMenuProvider';
 import { BpmnAppendMenuProvider, BpmnCreateMenuProvider, BpmnFlowTypeMenuProvider } from './provider/BpmnElementMenuProvider';
 import { AppendPreview } from './behavior/AppendPreview';
 import { LinkCatchBehavior } from './behavior/LinkCatchBehavior';
+import { CompensationBehavior } from './behavior/CompensationBehavior';
 import { BpmnOutlineProvider } from './provider/BpmnOutlineProvider';
 import { BpmnI18n } from './i18n/BpmnI18n';
 import { OrientationService } from './meta/Orientation';
@@ -270,7 +271,7 @@ export const BpmnModelingModule: ModuleDeclaration = {
 /** 交互行为：直编 / 自动摆放 / 注记自适应 / 外部标签元素生命周期（自包含：直编/编辑动作/选择基座） */
 export const BpmnBehaviorModule: ModuleDeclaration = {
   __depends__: [DirectEditingModule, EditorActionsModule, SelectionModule],
-  __init__: ['bpmnLabelEditingProvider', 'labelBehavior', 'externalLabelBehavior', 'labelSupport', 'autoPlacementBehavior', 'bpmnConnectSnapping', 'textAnnotationBehavior', 'dropTargetBehavior', 'linkCatchBehavior', 'blankLassoBehavior', 'bpmnEditorActions', 'laneSelectionOutlineBehavior'],
+  __init__: ['bpmnLabelEditingProvider', 'labelBehavior', 'externalLabelBehavior', 'labelSupport', 'autoPlacementBehavior', 'bpmnConnectSnapping', 'textAnnotationBehavior', 'dropTargetBehavior', 'linkCatchBehavior', 'compensationBehavior', 'blankLassoBehavior', 'bpmnEditorActions', 'laneSelectionOutlineBehavior'],
   'bpmnLabelEditingProvider': ['type', BpmnLabelEditingProvider],
   'labelBehavior': ['type', LabelBehavior],
   'externalLabelBehavior': ['type', ExternalLabelBehavior],
@@ -279,6 +280,7 @@ export const BpmnBehaviorModule: ModuleDeclaration = {
   'textAnnotationBehavior': ['type', TextAnnotationBehavior],
   'dropTargetBehavior': ['type', DropTargetBehavior],
   'linkCatchBehavior': ['type', LinkCatchBehavior],
+  'compensationBehavior': ['type', CompensationBehavior],
   // 空白拖拽即框选（编辑态无激活工具时；lassoTool 缺席自放弃）
   'blankLassoBehavior': ['type', BlankLassoBehavior],
   'bpmnEditorActions': ['type', BpmnEditorActions],

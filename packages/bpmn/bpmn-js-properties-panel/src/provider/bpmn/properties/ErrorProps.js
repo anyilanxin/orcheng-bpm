@@ -1,5 +1,6 @@
 import {
-  getBusinessObject
+  getBusinessObject,
+  is
 } from '@orcheng/bpmn-js';
 
 import {
@@ -108,9 +109,14 @@ function ErrorRef(props) {
 
     // (1) create new error
     if (value === CREATE_NEW_OPTION) {
+      const name = nextId('Error_');
+      const errorProps = is(element, 'bpmn:ThrowEvent')
+        ? { name, errorCode: name }
+        : { name };
+
       error = createElement(
         'bpmn:Error',
-        { name: nextId('Error_') },
+        errorProps,
         root,
         bpmnFactory
       );
@@ -159,7 +165,7 @@ function ErrorRef(props) {
     sortByName(errors).forEach(error => {
       options.push({
         value: error.get('id'),
-        label: error.get('name')
+        label: error.get('name') || error.get('id')
       });
     });
 
@@ -170,6 +176,9 @@ function ErrorRef(props) {
     element,
     id: 'errorRef',
     label: translate('Global error reference'),
+    description: !is(element, 'bpmn:ThrowEvent')
+      ? translate('Leave empty to catch all errors')
+      : undefined,
     autoFocusEntry: 'errorName',
     getValue,
     setValue,
@@ -243,6 +252,9 @@ function ErrorCode(props) {
     element,
     id: 'errorCode',
     label: translate('Code'),
+    description: is(element, 'bpmn:ThrowEvent')
+      ? translate('Required for error throw events')
+      : translate('Leave empty to catch all errors'),
     getValue,
     setValue,
     debounce

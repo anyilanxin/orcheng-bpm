@@ -81,6 +81,7 @@ function EscalationCode(props) {
     element,
     id: 'escalationCode',
     label: translate('Code'),
+    description: translate('Required for escalation throw events'),
     feel: 'optional',
     getValue,
     setValue,

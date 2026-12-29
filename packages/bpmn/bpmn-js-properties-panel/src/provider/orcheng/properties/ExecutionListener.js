@@ -10,7 +10,8 @@ import {
 } from '../../../hooks';
 
 import {
-  getErrorEventDefinition
+  getErrorEventDefinition,
+  getEventDefinition
 } from '../../../utils/EventDefinitionUtil';
 
 import { ListenerType, Retries } from './shared/Listener';
@@ -100,7 +101,10 @@ export function getEventTypes(element) {
     return [ 'end' ];
   }
 
-  if (is(element, 'bpmn:EndEvent') && getErrorEventDefinition(element)) {
+  if (is(element, 'bpmn:EndEvent') && (
+    getErrorEventDefinition(element) ||
+    getEventDefinition(element, 'bpmn:CancelEventDefinition')
+  )) {
     return [ 'start' ];
   }
 

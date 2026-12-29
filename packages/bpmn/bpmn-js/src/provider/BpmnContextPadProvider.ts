@@ -26,7 +26,13 @@
  */
 import type { BpmnElementTypes } from '../meta/ElementTypes';
 import { metaId } from '../meta/ElementTypes';
-import { isEventSubProcess, canHostChildType } from '../util/ModelUtil';
+import {
+  isEventSubProcess,
+  canHostChildType,
+  isCompensationActivity,
+  isCompensationBoundaryEvent,
+  isLinkThrowEvent
+} from '../util/ModelUtil';
 import type { AppendPreview } from '../behavior/AppendPreview';
 import { BpmnAlignMenuProvider } from './BpmnAlignMenuProvider';
 import { BpmnAppendMenuProvider, BpmnFlowTypeMenuProvider } from './BpmnElementMenuProvider';
@@ -134,9 +140,40 @@ export class BpmnContextPadProvider {
     }
 
     // ---- 追加族（流节点；快捷追加序见 APPENDABLE_BY_FAMILY） ----
-    // 事件子流程独立（规范 §13.5.4）：不作连线端点，追加/连线入口全无
-    const appendableFlowNode = this.isFlowNode(element) && type !== 'bpmn:EndEvent'
-      && !isEventSubProcess(element);
+    // 事件子流程独立（规范 §13.5.4）、补偿边界/补偿活动/链接抛出均禁普通顺序流追加
+    const compBoundary = isCompensationBoundaryEvent(element);
+    const appendableFlowNode = this.isFlowNode(element)
+      && type !== 'bpmn:EndEvent'
+      && !isEventSubProcess(element)
+      && !compBoundary
+      && !isCompensationActivity(element)
+      && !isLinkThrowEvent(element);
+    // 补偿边界事件专用：追加/连接补偿活动（经定向 Association，自动置 isForCompensation=true）
+    if (compBoundary) {
+      const taskMeta = this.elementTypes.shapeMeta('bpmn:Task');
+      if (taskMeta) {
+        entries['append-compensation-activity'] = {
+          group: 'append',
+          html: bpmnEntryHtml(taskMeta, 18, this.elementTypes.iconFillOf(taskMeta)),
+          title: this.i18n.t('Append compensation activity'),
+          action: {
+            click: () => {
+              const shape = this.elementFactory.createShape({ type: 'bpmn:Task' });
+              this.autoPlace.append(element, shape, {
+                connection: { type: 'bpmn:Association' }
+              });
+            },
+            hover: () => {
+              const previewShape = this.elementFactory.createShape({ type: 'bpmn:Task' });
+              this.appendPreview.show(element, previewShape, {
+                connection: { type: 'bpmn:Association' }
+              });
+              return () => this.appendPreview.hide();
+            }
+          }
+        };
+      }
+    }
     if (appendableFlowNode) {
       const family = this.elementTypes.family(type);
       const hostType = element.parent?.businessObject?.$type;
@@ -264,7 +301,7 @@ export class BpmnContextPadProvider {
       entries['connect'] = {
         group: 'connect',
         html: toolEntryHtml('connect', 18, this.elementTypes.toolFillOf('connect')),
-        title: this.i18n.t('Connect'),
+        title: this.i18n.t(compBoundary ? 'Connect using association' : 'Connect'),
         action: {
           click: (event: any) => {
             const mid = {

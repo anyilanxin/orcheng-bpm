@@ -1,5 +1,6 @@
 import {
-  getBusinessObject
+  getBusinessObject,
+  is
 } from '@orcheng/bpmn-js';
 
 import {
@@ -105,10 +106,13 @@ function EscalationRef(props) {
     // (1) create new escalation
     if (value === CREATE_NEW_OPTION) {
       const id = nextId('Escalation_');
+      const escalationProps = is(element, 'bpmn:ThrowEvent')
+        ? { id, name: id, escalationCode: id }
+        : { id, name: id };
 
       escalation = createElement(
         'bpmn:Escalation',
-        { id, name: id },
+        escalationProps,
         root,
         bpmnFactory
       );
@@ -157,7 +161,7 @@ function EscalationRef(props) {
     sortByName(escalations).forEach(escalation => {
       options.push({
         value: escalation.get('id'),
-        label: escalation.get('name')
+        label: escalation.get('name') || escalation.get('id')
       });
     });
 
@@ -168,6 +172,9 @@ function EscalationRef(props) {
     element,
     id: 'escalationRef',
     label: translate('Global escalation reference'),
+    description: !is(element, 'bpmn:ThrowEvent')
+      ? translate('Leave empty to catch all escalations')
+      : undefined,
     autoFocusEntry: 'escalationName',
     getValue,
     setValue,
@@ -241,6 +248,9 @@ function EscalationCode(props) {
     element,
     id: 'escalationCode',
     label: translate('Code'),
+    description: is(element, 'bpmn:ThrowEvent')
+      ? translate('Required for escalation throw events')
+      : translate('Leave empty to catch all escalations'),
     getValue,
     setValue,
     debounce

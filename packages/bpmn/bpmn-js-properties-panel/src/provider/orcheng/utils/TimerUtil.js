@@ -8,7 +8,7 @@ import {
 export function getTimerEventDefinition(element) {
   const businessObject = getBusinessObject(element);
 
-  return businessObject.get('eventDefinitions').find(eventDefinition => {
+  return (businessObject.get('eventDefinitions') || []).find(eventDefinition => {
     return is(eventDefinition, 'bpmn:TimerEventDefinition');
   });
 }
@@ -50,7 +50,7 @@ export function isTimerExpressionTypeSupported(type, element) {
     ]);
 
   case 'timeCycle':
-    if (is(element, 'bpmn:StartEvent') && (!hasParentEventSubProcess(businessObject)) || !isInterrupting(businessObject)) {
+    if (is(element, 'bpmn:StartEvent') && (!hasParentEventSubProcess(businessObject) || !isInterrupting(businessObject))) {
       return true;
     }
 
