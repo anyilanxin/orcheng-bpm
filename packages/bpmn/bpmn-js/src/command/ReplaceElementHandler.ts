@@ -33,6 +33,7 @@ import { isEventFamily, isSubProcessFamily } from '../meta/ElementTypes';
 import type { BpmnElementTypes, ShapeTypeMeta } from '../meta/ElementTypes';
 import type { BpmnFactory } from '../factory/BpmnFactory';
 import type { BpmnDocumentState } from '../xml/DocumentState';
+import { projectOnBorder } from '../util/AttachMath';
 import { snapshotWaypoints } from '@orcheng/kernel-shared';
 
 export class ReplaceElementHandler implements CommandHandler {
@@ -200,21 +201,61 @@ export class ReplaceElementHandler implements CommandHandler {
       element.di.set('bpmnElement', newBo);
     }
 
-    // 尺寸：中心锚定（折叠子流程=任务盒尺寸）
-    const taskMeta = this.elementTypes.shapeMeta('bpmn:Task')!;
-    const width = target.collapsed ? taskMeta.width : meta.width;
-    const height = target.collapsed ? taskMeta.height : meta.height;
-    element.width = width;
-    element.height = height;
-    element.x = cx - width / 2;
-    element.y = cy - height / 2;
+    // 尺寸：展开态子流程族互切时保留原尺寸与位置（防拉大后被重置回 350×200 导致子元素溢出）；
+    // 其余形态切换按中心锚定（折叠子流程=任务盒尺寸）
+    const oldExpanded = isSubProcessFamily(oldBo.$type)
+      && (oldBo.$type === 'bpmn:Transaction' || element.isExpanded !== false);
+    const newExpanded = isSubProcessFamily(target.type)
+      && (target.type === 'bpmn:Transaction' || !target.collapsed);
+    const preserveSize = oldExpanded && newExpanded;
+
+    const changedAttachers: any[] = [];
+    context.oldAttachers = [];
+    if (!preserveSize) {
+      const taskMeta = this.elementTypes.shapeMeta('bpmn:Task')!;
+      const width = target.collapsed ? taskMeta.width : meta.width;
+      const height = target.collapsed ? taskMeta.height : meta.height;
+      element.width = width;
+      element.height = height;
+      element.x = cx - width / 2;
+      element.y = cy - height / 2;
+
+      // 宿主尺寸变化时（如 Task 100×80 → 展开子流程 350×200），挂靠边界事件投影回新边框
+      if (width !== oldWidth || height !== oldHeight) {
+        for (const attacher of element.attachers ?? []) {
+          const oldAx = attacher.x;
+          const oldAy = attacher.y;
+          const oldLabels = (attacher.labels ?? []).map((l: any) => ({ label: l, x: l.x, y: l.y }));
+          const attacherConns = this.attached(attacher);
+          const oldConns = attacherConns.map((c: any) => ({ connection: c, waypoints: snapshotWaypoints(c) }));
+          context.oldAttachers.push({ attacher, x: oldAx, y: oldAy, labels: oldLabels, connections: oldConns });
+
+          const snapped = projectOnBorder(element, {
+            x: attacher.x + attacher.width / 2,
+            y: attacher.y + attacher.height / 2
+          });
+          const nextAx = snapped.x - attacher.width / 2;
+          const nextAy = snapped.y - attacher.height / 2;
+          const dx = nextAx - oldAx;
+          const dy = nextAy - oldAy;
+          attacher.x = nextAx;
+          attacher.y = nextAy;
+          changedAttachers.push(attacher);
+          for (const label of attacher.labels ?? []) {
+            label.x += dx;
+            label.y += dy;
+            changedAttachers.push(label);
+          }
+          for (const connection of attacherConns) {
+            this.relayoutConnection(connection, attacher);
+            changedAttachers.push(connection);
+          }
+        }
+      }
+    }
     element.type = target.type;
-    if (
-      target.type === 'bpmn:SubProcess' ||
-      target.type === 'bpmn:AdHocSubProcess' ||
-      target.type === 'bpmn:Transaction'
-    ) {
-      element.isExpanded = target.type === 'bpmn:Transaction' ? true : !target.collapsed;
+    if (isSubProcessFamily(target.type)) {
+      element.isExpanded = newExpanded;
     } else {
       // 离开子流程族清残留：否则折叠态 morph 回任务后，matchesElement 折叠轴
       // 误判（element.isExpanded 恒 false），任务自身反不被替换菜单排除
@@ -223,7 +264,7 @@ export class ReplaceElementHandler implements CommandHandler {
 
     context.oldBo = oldBo;
     this.eventBus.fire('bpmn.replace', { element, oldType: oldBo.$type, newType: target.type });
-    return [...this.relayout(element), ...(element.labels ?? [])];
+    return [...this.relayout(element), ...(element.labels ?? []), ...changedAttachers];
   }
 
   revert(context: any): any[] {
@@ -259,29 +300,49 @@ export class ReplaceElementHandler implements CommandHandler {
     for (const entry of context.oldWaypoints ?? []) {
       entry.connection.waypoints = entry.waypoints;
     }
-    return [element, ...(element.labels ?? []), ...this.attached(element)];
+    const restoredAttachers: any[] = [];
+    for (const entry of context.oldAttachers ?? []) {
+      entry.attacher.x = entry.x;
+      entry.attacher.y = entry.y;
+      restoredAttachers.push(entry.attacher);
+      for (const lEntry of entry.labels) {
+        lEntry.label.x = lEntry.x;
+        lEntry.label.y = lEntry.y;
+        restoredAttachers.push(lEntry.label);
+      }
+      for (const cEntry of entry.connections) {
+        cEntry.connection.waypoints = cEntry.waypoints;
+        restoredAttachers.push(cEntry.connection);
+      }
+    }
+    return [element, ...(element.labels ?? []), ...this.attached(element), ...restoredAttachers];
   }
 
   private attached(element: any): any[] {
     return [...(element.incoming ?? []), ...(element.outgoing ?? [])];
   }
 
-  /** 尺寸变化后重布挂线：已有手动弯点（>2 点）传局部修复提示保留弯点，否则全量规划 */
+  /** 单条挂线重布：已有手动弯点（>2 点）传局部修复提示保留弯点，否则全量规划 */
+  private relayoutConnection(connection: any, anchor: any): void {
+    const wps = connection.waypoints;
+    const hasBends = wps && wps.length > 2;
+    connection.waypoints = this.layouter.layoutConnection(connection, {
+      source: connection.source,
+      target: connection.target,
+      ...(hasBends
+        ? {
+            ...(connection.source === anchor ? { connectionStart: wps[0] } : {}),
+            ...(connection.target === anchor ? { connectionEnd: wps[wps.length - 1] } : {})
+          }
+        : {})
+    });
+  }
+
+  /** 尺寸变化后重布挂线 */
   private relayout(element: any): any[] {
     const attached = this.attached(element);
     for (const connection of attached) {
-      const wps = connection.waypoints;
-      const hasBends = wps && wps.length > 2;
-      connection.waypoints = this.layouter.layoutConnection(connection, {
-        source: connection.source,
-        target: connection.target,
-        ...(hasBends
-          ? {
-              ...(connection.source === element ? { connectionStart: wps[0] } : {}),
-              ...(connection.target === element ? { connectionEnd: wps[wps.length - 1] } : {})
-            }
-          : {})
-      });
+      this.relayoutConnection(connection, element);
     }
     return [element, ...attached];
   }

@@ -49,11 +49,16 @@ export function distanceToBorder(
   );
 }
 
-/** 把点投影到矩形最近边线上（圆心贴边：x=左/右边线或 y=上/下边线） */
+/** 把点投影到矩形最近边线上（圆心贴边：外部先夹紧得最近边框/角点，内部取最近边线） */
 export function projectOnBorder(
   bounds: { x: number; y: number; width: number; height: number },
   point: { x: number; y: number }
 ): { x: number; y: number } {
+  const cx = Math.min(Math.max(point.x, bounds.x), bounds.x + bounds.width);
+  const cy = Math.min(Math.max(point.y, bounds.y), bounds.y + bounds.height);
+  if (cx !== point.x || cy !== point.y) {
+    return { x: cx, y: cy };
+  }
   const left = point.x - bounds.x;
   const right = bounds.x + bounds.width - point.x;
   const top = point.y - bounds.y;
