@@ -17,7 +17,7 @@ import {
 
 import { BpmnFeelEntry } from '../../../entries/BpmnFeelEntry';
 
-import { isTimerExpressionTypeSupportedOpen } from '../utils/TimerUtil';
+import { isTimerExpressionTypeSupported } from '../utils/TimerUtil';
 
 { /* Required to break up imports, see https://github.com/babel/babel/issues/15156 */ }
 
@@ -73,21 +73,21 @@ function getTimerOptions(element, translate) {
 
   const options = [];
 
-  if (isTimerExpressionTypeSupportedOpen('timeDate', element)) {
+  if (isTimerExpressionTypeSupported('timeDate', element)) {
     options.push({
       value: 'timeDate',
       label: translate('Date')
     });
   }
 
-  if (isTimerExpressionTypeSupportedOpen('timeDuration', element)) {
+  if (isTimerExpressionTypeSupported('timeDuration', element)) {
     options.push({
       value: 'timeDuration',
       label: translate('Duration')
     });
   }
 
-  if (isTimerExpressionTypeSupportedOpen('timeCycle', element)) {
+  if (isTimerExpressionTypeSupported('timeCycle', element)) {
     options.push({
       value: 'timeCycle',
       label: translate('Cycle')

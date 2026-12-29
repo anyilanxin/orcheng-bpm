@@ -48,7 +48,14 @@ import {
   isSubProcessFamily
 } from '../meta/ElementTypes';
 import { EventDefinitions } from '../meta/EventDefinitions';
-import { canHostChildType, findAncestorPool, findFlowContainer } from '../util/ModelUtil';
+import {
+  canHostChildType,
+  findAncestorPool,
+  findFlowContainer,
+  isCompensationActivity,
+  isCompensationBoundaryEvent,
+  isLinkThrowEvent
+} from '../util/ModelUtil';
 import type { Rect } from '../util/Geometry';
 import { OverlapPolicy, isRootElement } from './OverlapPolicy';
 
@@ -167,7 +174,7 @@ export class BpmnRules extends RuleProvider {
   private readonly connectionInferenceChain: Array<(source: any, target: any, scope: PoolScope) => string | null> = [
     (source, target, scope) => this.inferMessageFlow(source, target, scope),
     (source, target) => this.inferDataAssociation(source, target),
-    (source, target) => this.inferAssociation(source, target),
+    (source, target, scope) => this.inferAssociation(source, target, scope),
     (source, target, scope) => this.inferSequenceFlow(source, target, scope)
   ];
 
@@ -204,11 +211,14 @@ export class BpmnRules extends RuleProvider {
     return isDataFamily(st) || isDataFamily(tt) ? 'bpmn:DataAssociation' : null;
   }
 
-  /** 关联：制品（分组/注记）↔ 任意 */
-  private inferAssociation(source: any, target: any): string | null {
+  /** 关联：制品（分组/注记）↔ 任意；或补偿边界事件 → 同容器补偿活动 */
+  private inferAssociation(source: any, target: any, scope: PoolScope): string | null {
     const st = source.businessObject?.$type;
     const tt = target.businessObject?.$type;
-    return isArtifactFamily(st) || isArtifactFamily(tt) ? 'bpmn:Association' : null;
+    if (isArtifactFamily(st) || isArtifactFamily(tt)) {
+      return 'bpmn:Association';
+    }
+    return this.canCreateCompensationAssociation(source, target, scope) ? 'bpmn:Association' : null;
   }
 
   /** 顺序流：同作用域流节点 */
@@ -225,8 +235,10 @@ export class BpmnRules extends RuleProvider {
   private readonly connectionValidators: Record<string, (source: any, target: any, scope: PoolScope) => boolean> = {
     'bpmn:SequenceFlow': (source, target, scope) => this.validateSequenceFlow(source, target, scope),
     'bpmn:MessageFlow': (source, target, scope) => this.validateMessageFlow(source, target, scope),
-    'bpmn:Association': (source, target) =>
-      isArtifactFamily(source.businessObject?.$type) || isArtifactFamily(target.businessObject?.$type),
+    'bpmn:Association': (source, target, scope) =>
+      isArtifactFamily(source.businessObject?.$type)
+      || isArtifactFamily(target.businessObject?.$type)
+      || this.canCreateCompensationAssociation(source, target, scope),
     'bpmn:DataAssociation': (source, target) => {
       const st = source.businessObject?.$type;
       const tt = target.businessObject?.$type;
@@ -267,6 +279,12 @@ export class BpmnRules extends RuleProvider {
     }
     if (st === 'bpmn:EndEvent') return false;
     if (tt === 'bpmn:StartEvent') return false;
+    // 补偿边界事件只能经定向 Association 连接补偿活动（BPMN 2.0.2 §10.4.5），禁连顺序流
+    if (isCompensationBoundaryEvent(source)) return false;
+    // 补偿活动（isForCompensation=true）不得接入普通顺序流（入/出均非法）
+    if (isCompensationActivity(source) || isCompensationActivity(target)) return false;
+    // 链接抛出事件无顺序流出边（其跳转由同名链接捕获接续）
+    if (isLinkThrowEvent(source)) return false;
     // 链接捕获不作顺序流目标（规范 §10.3.3：其"入线"是匹配链接名的跳转接续，
     // 不经顺序流进入；出线合法——从它流出继续流程）
     if (tt === 'bpmn:IntermediateCatchEvent' && EventDefinitions.symbolOf(target.businessObject) === 'link') {
@@ -359,8 +377,9 @@ export class BpmnRules extends RuleProvider {
     const targetBo = target?.businessObject;
     const tt = targetBo?.$type;
     // 宿主限定（规范 Table 10.91 attachedTo: Activity）：仅活动族；
-    // 事件子流程不可挂边界事件（规范 §13.5.4 "they cannot have attached boundary Events"）
-    if (!tt || !isActivityFamily(tt) || targetBo.triggeredByEvent === true) {
+    // 事件子流程不可挂边界事件（规范 §13.5.4 "they cannot have attached boundary Events"）；
+    // 补偿活动（isForCompensation=true）不可挂边界事件（规范 §10.4.5）
+    if (!tt || !isActivityFamily(tt) || targetBo.triggeredByEvent === true || isCompensationActivity(target)) {
       return false;
     }
     // 边线放置（规范 §10.6 "attached to the boundary of an Activity"）：
@@ -564,6 +583,24 @@ export class BpmnRules extends RuleProvider {
 
   private isBoundaryHost(candidate: any, boundarySource: any): boolean {
     return candidate === boundarySource?.host;
+  }
+
+  /** 补偿关联校验：补偿边界事件 → 同流容器内的非宿主/非事件子流程活动，且目标无顺序流与边界事件 */
+  private canCreateCompensationAssociation(source: any, target: any, scope: PoolScope): boolean {
+    if (!isCompensationBoundaryEvent(source) || !isActivityFamily(target.businessObject?.$type)) {
+      return false;
+    }
+    if (target === source.host || target.businessObject?.triggeredByEvent === true) {
+      return false;
+    }
+    const root = this.canvas.getRootElement();
+    if (scope.sourcePool !== scope.targetPool || findFlowContainer(source, root) !== findFlowContainer(target, root)) {
+      return false;
+    }
+    const hasSequenceFlow = [...(target.incoming ?? []), ...(target.outgoing ?? [])].some(
+      (c: any) => c.businessObject?.$type === 'bpmn:SequenceFlow'
+    );
+    return !hasSequenceFlow && (target.attachers?.length ?? 0) === 0;
   }
 }
 

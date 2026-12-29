@@ -69,6 +69,7 @@ function ErrorCode(props) {
     element,
     id: 'errorCode',
     label: translate('Code'),
+    description: translate('Required for error throw events'),
     feel: 'optional',
     getValue,
     setValue,

@@ -24,8 +24,10 @@ import {
 import { isOrchengServiceTask } from './OrchengServiceTaskUtil';
 
 import {
+  getCompensateEventDefinition,
   getErrorEventDefinition,
-  getEventDefinition
+  getEventDefinition,
+  getLinkEventDefinition
 } from '../../bpmn/utils/EventDefinitionUtil';
 
 
@@ -89,8 +91,18 @@ export function areInputParametersSupported(element) {
 export function areOutputParametersSupported(element) {
 
   if (is(element, 'bpmn:EndEvent') && (
-    getErrorEventDefinition(element) || getTerminateEventDefinition(element)
+    getErrorEventDefinition(element) ||
+    getTerminateEventDefinition(element) ||
+    getCancelEventDefinition(element)
   )) {
+    return false;
+  }
+
+  if (is(element, 'bpmn:BoundaryEvent') && getCompensateEventDefinition(element)) {
+    return false;
+  }
+
+  if (is(element, 'bpmn:IntermediateThrowEvent') && getLinkEventDefinition(element)) {
     return false;
   }
 
@@ -106,6 +118,10 @@ export function areOutputParametersSupported(element) {
     'bpmn:Event',
     'bpmn:BusinessRuleTask'
   ]);
+}
+
+function getCancelEventDefinition(element) {
+  return getEventDefinition(element, 'bpmn:CancelEventDefinition');
 }
 
 function getTerminateEventDefinition(element) {

@@ -29,10 +29,15 @@ export function getConcreteType(element) {
   let type = getRawType(elementType);
 
   // (1) event definition types
-  const eventDefinition = getEventDefinition(element);
+  const businessObject = getBusinessObject(element);
+  const eventDefinitions = businessObject?.eventDefinitions;
+  const eventDefinition = eventDefinitions && eventDefinitions[0];
 
   if (eventDefinition) {
-    type = `${getEventDefinitionPrefix(eventDefinition)}${type}`;
+    const prefix = eventDefinitions.length > 1
+      ? (businessObject.parallelMultiple ? 'ParallelMultiple' : 'Multiple')
+      : getEventDefinitionPrefix(eventDefinition);
+    type = `${prefix}${type}`;
 
     // (1.1) interrupting / non interrupting
     if (
@@ -146,13 +151,6 @@ function isCancelActivity(element) {
   const businessObject = getBusinessObject(element);
 
   return businessObject && businessObject.cancelActivity !== false;
-}
-
-function getEventDefinition(element) {
-  const businessObject = getBusinessObject(element),
-        eventDefinitions = businessObject.eventDefinitions;
-
-  return eventDefinitions && eventDefinitions[0];
 }
 
 function getRawType(type) {

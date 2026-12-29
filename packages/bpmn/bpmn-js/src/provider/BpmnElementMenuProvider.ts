@@ -34,7 +34,16 @@ import { BpmnElementTypes, SIZES, isContainerType, metaId } from '../meta/Elemen
 import type { ShapeTypeMeta } from '../meta/ElementTypes';
 import { bpmnIconHtml } from '../icons/BpmnIcons';
 import { iconSetAsset } from '../render/IconSet';
-import { isAny, isEventSubProcess, startEventHostContext, canHostChildType } from '../util/ModelUtil';
+import {
+  isAny,
+  isEventSubProcess,
+  isInNestedEventSubProcess,
+  isCompensationActivity,
+  isCompensationBoundaryEvent,
+  isLinkThrowEvent,
+  startEventHostContext,
+  canHostChildType
+} from '../util/ModelUtil';
 import { poolInnerRect } from '../util/PoolGeometry';
 
 /**
@@ -164,7 +173,13 @@ export class BpmnAppendMenuProvider {
     // 仅流节点可作为追加源（与 context pad 快捷追加同一判定）；事件子流程
     // 独立（规范 §13.5.4）不作追加源——空条目集令 pad 的 append-more 同步隐藏
     const family = this.elementTypes.family(target.businessObject?.$type);
-    if ((family !== 'event' && family !== 'activity' && family !== 'gateway') || isEventSubProcess(target)) {
+    if (
+      (family !== 'event' && family !== 'activity' && family !== 'gateway')
+      || isEventSubProcess(target)
+      || isCompensationBoundaryEvent(target)
+      || isCompensationActivity(target)
+      || isLinkThrowEvent(target)
+    ) {
       return {};
     }
     const isAdHocChild = target.parent?.businessObject?.$type;
@@ -273,6 +288,7 @@ export class BpmnCreateMenuProvider {
         (meta) =>
           this.elementTypes.isStartEventFormAllowed(meta, startContext)
           && canHostChildType(hostType, meta.type)
+          && (!(meta.type === 'bpmn:StartEvent' && meta.eventSymbol === 'compensation') || isInNestedEventSubProcess(target))
       );
     });
   }

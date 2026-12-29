@@ -25,6 +25,7 @@
  */
 import type { StartEventHostContext } from '../meta/ElementTypes';
 import { isSubProcessFamily } from '../meta/ElementTypes';
+import { EventDefinitions } from '../meta/EventDefinitions';
 
 /**
  * 画布元素 → 业务对象；裸 moddle 元素（面板等插件会直接传业务对象进来）
@@ -189,4 +190,37 @@ export function canHostChildType(
     return childType !== 'bpmn:StartEvent' && childType !== 'bpmn:EndEvent';
   }
   return true;
+}
+
+/** 补偿边界事件（bpmn:BoundaryEvent + CompensateEventDefinition） */
+export function isCompensationBoundaryEvent(element: any): boolean {
+  return is(element, 'bpmn:BoundaryEvent') && EventDefinitions.symbolOf(getBusinessObject(element)) === 'compensation';
+}
+
+/** 补偿处理活动（bpmn:Activity 且 isForCompensation === true） */
+export function isCompensationActivity(element: any): boolean {
+  return is(element, 'bpmn:Activity') && getBusinessObject(element)?.isForCompensation === true;
+}
+
+/** 链接中间抛出事件 */
+export function isLinkThrowEvent(element: any): boolean {
+  return is(element, 'bpmn:IntermediateThrowEvent') && EventDefinitions.symbolOf(getBusinessObject(element)) === 'link';
+}
+
+/** 链接中间捕获事件 */
+export function isLinkCatchEvent(element: any): boolean {
+  return is(element, 'bpmn:IntermediateCatchEvent') && EventDefinitions.symbolOf(getBusinessObject(element)) === 'link';
+}
+
+/**
+ * 是否处于非流程级事件子流程内（即外层直接流容器为 SubProcess/Transaction/AdHocSubProcess
+ * 的事件子流程）。用于约束 CompensationStartEvent 仅在子流程/事务级事件子流程合法。
+ */
+export function isInNestedEventSubProcess(element: any): boolean {
+  const container = isEventSubProcess(element) ? element : findFlowContainer(element);
+  if (!container || !isEventSubProcess(container)) {
+    return false;
+  }
+  const outer = findFlowContainer(container);
+  return !!outer && isSubProcessFamily(outer.businessObject?.$type);
 }

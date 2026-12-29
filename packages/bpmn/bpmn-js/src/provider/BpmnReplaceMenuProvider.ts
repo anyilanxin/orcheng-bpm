@@ -26,16 +26,51 @@
  *   仅活动（任务族/子流程/调用活动）可持有——并行多实例 ‖‖‖ / 顺序多实例 ≡ /
  *   标准循环 ↻，再点当前态即清除；动作走 modeling.updateProperties（可撤销）。
  */
-import type { BpmnElementTypes } from '../meta/ElementTypes';
+import type { BpmnElementTypes, ShapeTypeMeta } from '../meta/ElementTypes';
 import { isSubProcessFamily, metaId, subProcessExpandedOf } from '../meta/ElementTypes';
 import type { BpmnFactory } from '../factory/BpmnFactory';
 import { bpmnIconHtml, loopMarkerIconHtml } from '../icons/BpmnIcons';
 import { loopKindOf, type LoopKind } from '../meta/LoopCharacteristics';
 import { replaceTarget } from '../command/ReplaceElementHandler';
 import { planeHasContent } from '../plane/PlaneService';
-import { startEventHostContext } from '../util/ModelUtil';
+import { findFlowContainer, is, isInNestedEventSubProcess, startEventHostContext } from '../util/ModelUtil';
 import { iconSetAsset } from '../render/IconSet';
 import { PopupMenuEntriesCache } from './BpmnElementMenuProvider';
+
+/**
+ * 替换菜单语境谓词表（BPMN 2.0.2 §10.5）：集中收敛与宿主/容器强相关的替换限制。
+ */
+const REPLACE_CANDIDATE_RULES: ReadonlyArray<{
+  matches: (candidate: ShapeTypeMeta) => boolean;
+  allowed: (target: any) => boolean;
+}> = [
+  {
+    matches: (c) => c.type === 'bpmn:BoundaryEvent' && c.eventSymbol === 'cancel',
+    allowed: (target) => is(target.host, 'bpmn:Transaction')
+  },
+  {
+    matches: (c) => c.type === 'bpmn:EndEvent' && c.eventSymbol === 'cancel',
+    allowed: (target) => is(findFlowContainer(target), 'bpmn:Transaction')
+  },
+  {
+    matches: (c) => c.type === 'bpmn:BoundaryEvent' && c.eventSymbol === 'escalation',
+    allowed: (target) =>
+      isSubProcessFamily(target.host?.businessObject?.$type) || is(target.host, 'bpmn:CallActivity')
+  },
+  {
+    matches: (c) => c.type === 'bpmn:StartEvent' && c.eventSymbol === 'compensation',
+    allowed: (target) => isInNestedEventSubProcess(target)
+  }
+];
+
+function isReplaceCandidateAllowed(candidate: ShapeTypeMeta, target: any): boolean {
+  for (const rule of REPLACE_CANDIDATE_RULES) {
+    if (rule.matches(candidate) && !rule.allowed(target)) {
+      return false;
+    }
+  }
+  return true;
+}
 
 export class BpmnReplaceMenuProvider {
   static $inject = ['popupMenu', 'eventBus', 'bpmnElementTypes', 'modeling', 'bpmnFactory', 'bpmnI18n'];
@@ -118,6 +153,9 @@ export class BpmnReplaceMenuProvider {
           continue;
         }
         if (startContext !== undefined && !this.elementTypes.isStartEventFormAllowed(candidate, startContext)) {
+          continue;
+        }
+        if (!isReplaceCandidateAllowed(candidate, target)) {
           continue;
         }
         if (hasContent && !(isSubProcessFamily(candidate.type) && subProcessExpandedOf(candidate) === (isCollapsed ? false : true))) {
