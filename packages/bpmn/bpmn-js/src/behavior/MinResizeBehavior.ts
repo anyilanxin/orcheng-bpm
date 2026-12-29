@@ -14,10 +14,9 @@ import { isSubProcessFamily, SIZES } from '../meta/ElementTypes';
  * 活体钳制在 min 边界，不靠提交后回弹；子元素增加的扩框（autoResize）只增
  * 不减，与下限天然无冲突。
  *
- * 取值：SubProcess（展开/事件子流程）与展开 Ad-hoc = SIZES.SUBPROCESS_W/H
- * （350×200，与创建缺省同值）；事务恒展开但创建即任务盒（同日定规），下限
- * 取任务盒 SIZES.TASK_*（100×80）而非 350×200——否则刚创建的任务盒尺寸事务任何 resize 只能
- * 先跳涨到 350。折叠态不开放缩放（规则层 resizePolicies 已拒），此处跳过。
+ * 取值：展开态子流程族（SubProcess / EventSubProcess / Transaction / 展开 Ad-hoc）
+ * 统一为 SIZES.SUBPROCESS_W/H（350×200，与创建缺省同值）。折叠态不开放缩放
+ * （规则层 resizePolicies 已拒），此处跳过。
  */
 export class MinResizeBehavior {
   static $inject = ['eventBus'];
@@ -32,9 +31,7 @@ export class MinResizeBehavior {
       if (!isSubProcessFamily(type) || shape.isExpanded === false) {
         return;
       }
-      context.minDimensions = type === 'bpmn:Transaction'
-        ? { width: SIZES.TASK_W, height: SIZES.TASK_H }
-        : { width: SIZES.SUBPROCESS_W, height: SIZES.SUBPROCESS_H };
+      context.minDimensions = { width: SIZES.SUBPROCESS_W, height: SIZES.SUBPROCESS_H };
     });
   }
 }

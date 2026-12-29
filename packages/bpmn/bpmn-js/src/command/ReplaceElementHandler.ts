@@ -58,10 +58,28 @@ export class ReplaceElementHandler implements CommandHandler {
    */
   preExecute(context: any): void {
     const { element, target } = context;
+    const modeling = this.injector.get('modeling');
+    if (target.type === 'bpmn:AdHocSubProcess') {
+      // BPMN 2.0.2 §10.3.2：Ad-hoc 子流程严禁含 StartEvent / EndEvent
+      // 先过滤掉 label 与连线（label 共享宿主 businessObject，移除宿主后其 labelTarget 会被
+      // LabelSupport 置 null，若在循环内才判 labelTarget 会二次删除已脱挂的 label）
+      const removable = (element.children ?? []).filter((child: any) => {
+        if (child.labelTarget || child.waypoints || child.type === 'label') {
+          return false;
+        }
+        const childType = child.businessObject?.$type;
+        return childType === 'bpmn:StartEvent' || childType === 'bpmn:EndEvent';
+      });
+      for (const child of removable) {
+        if (child.parent) {
+          modeling.removeShape(child, { nested: true });
+        }
+      }
+      return;
+    }
     if (target.type !== 'bpmn:SubProcess' || target.symbol !== 'subProcessEvent') {
       return;
     }
-    const modeling = this.injector.get('modeling');
     for (const connection of [...(element.incoming ?? []), ...(element.outgoing ?? [])]) {
       modeling.removeConnection(connection, { nested: true });
     }
@@ -104,6 +122,7 @@ export class ReplaceElementHandler implements CommandHandler {
     if (meta.isContainer || isSubProcessFamily(target.type)) {
       copyProperty(oldBo, newBo, 'flowElements');
       copyProperty(oldBo, newBo, 'laneSets');
+      reparentChildren(newBo, newBo);
     }
     if (target.type === 'bpmn:BoundaryEvent') {
       copyProperty(oldBo, newBo, 'attachedToRef');
@@ -150,7 +169,10 @@ export class ReplaceElementHandler implements CommandHandler {
         name === 'loopCharacteristics' ||
         name === 'eventDefinitions' ||
         name === 'extensionElements' ||
-        name === 'default'
+        name === 'default' ||
+        name === 'triggeredByEvent' ||
+        name === 'cancelActivity' ||
+        name === 'isInterrupting'
       ) {
         continue;
       }
@@ -175,8 +197,12 @@ export class ReplaceElementHandler implements CommandHandler {
     element.x = cx - width / 2;
     element.y = cy - height / 2;
     element.type = target.type;
-    if (target.type === 'bpmn:SubProcess' || target.type === 'bpmn:AdHocSubProcess') {
-      element.isExpanded = !target.collapsed;
+    if (
+      target.type === 'bpmn:SubProcess' ||
+      target.type === 'bpmn:AdHocSubProcess' ||
+      target.type === 'bpmn:Transaction'
+    ) {
+      element.isExpanded = target.type === 'bpmn:Transaction' ? true : !target.collapsed;
     } else {
       // 离开子流程族清残留：否则折叠态 morph 回任务后，matchesElement 折叠轴
       // 误判（element.isExpanded 恒 false），任务自身反不被替换菜单排除
@@ -195,6 +221,7 @@ export class ReplaceElementHandler implements CommandHandler {
     const size = context.oldSize;
 
     swapReferences(this.state.definitions, newBo, oldBo);
+    reparentChildren(oldBo, oldBo);
     element.businessObject = oldBo;
     if (element.di) {
       element.di.set('bpmnElement', oldBo);
@@ -204,7 +231,11 @@ export class ReplaceElementHandler implements CommandHandler {
     element.x = size.x;
     element.y = size.y;
     element.type = oldBo.$type;
-    if (oldBo.$type === 'bpmn:SubProcess' || oldBo.$type === 'bpmn:AdHocSubProcess') {
+    if (
+      oldBo.$type === 'bpmn:SubProcess' ||
+      oldBo.$type === 'bpmn:AdHocSubProcess' ||
+      oldBo.$type === 'bpmn:Transaction'
+    ) {
       element.isExpanded = size.isExpanded;
     } else {
       // 非子流程族不留展开位（execute 侧同款收口，防 matchesElement 折叠轴误判）
@@ -245,6 +276,21 @@ export class ReplaceElementHandler implements CommandHandler {
 function copyProperty(from: any, to: any, key: string): void {
   if (from[key] !== undefined && from[key] !== null) {
     to[key] = from[key];
+  }
+}
+
+/** 迁移容器子集合（flowElements / laneSets）时同步更新子项 $parent 指向 */
+function reparentChildren(containerBo: any, parentBo: any): void {
+  for (const key of ['flowElements', 'laneSets']) {
+    const list = containerBo?.[key];
+    if (!Array.isArray(list)) {
+      continue;
+    }
+    for (const child of list) {
+      if (child && typeof child === 'object') {
+        child.$parent = parentBo;
+      }
+    }
   }
 }
 

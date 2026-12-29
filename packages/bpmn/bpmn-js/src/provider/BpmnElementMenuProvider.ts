@@ -254,6 +254,7 @@ export class BpmnCreateMenuProvider {
       // 10.84/85/86）：宿主=池/泳道（→流程级）/展开（事件）子流程/画布根
       // （主平面=流程级；折叠子流程下钻平面根 bo=子流程天然命中）
       const startContext = startEventHostContext(target);
+      const isAdHocHost = hostTarget.businessObject?.$type === 'bpmn:AdHocSubProcess';
       return buildEntries(
         this.elementTypes,
         this.i18n,
@@ -267,7 +268,9 @@ export class BpmnCreateMenuProvider {
         },
         () => this.popupMenu.close(),
         this.elementFactory,
-        (meta) => this.elementTypes.isStartEventFormAllowed(meta, startContext)
+        (meta) =>
+          this.elementTypes.isStartEventFormAllowed(meta, startContext)
+          && !(isAdHocHost && (meta.type === 'bpmn:StartEvent' || meta.type === 'bpmn:EndEvent'))
       );
     });
   }

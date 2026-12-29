@@ -121,8 +121,11 @@ export function metaId(meta: { type: string; eventSymbol?: string; symbol?: stri
 }
 
 /** 子流程展开态推导：SubProcess 的 expanded/event 变体=true、collapsed=false；
- *  AdHocSubProcess 同理（collapsed 变体=false）；其余类型 undefined */
+ *  Transaction 恒展开=true；AdHocSubProcess 同理（collapsed 变体=false）；其余类型 undefined */
 export function subProcessExpandedOf(meta: ShapeTypeMeta): boolean | undefined {
+  if (meta.type === 'bpmn:Transaction') {
+    return true;
+  }
   if (meta.type === 'bpmn:AdHocSubProcess') {
     return meta.symbol !== 'adHocSubProcessCollapsed';
   }
@@ -467,9 +470,8 @@ export const SHAPE_TYPES: ShapeTypeMeta[] = [
   { type: 'bpmn:SubProcess', label: 'Collapsed sub-process', width: SIZES.TASK_W, height: SIZES.TASK_H, symbol: 'subProcessCollapsed', paletteGroup: 'subProcesses', order: 20, replaceFamily: 'subProcess', resizable: true, family: 'activity', labelMode: 'internal' },
   // 事件子流程（SubProcess triggeredByEvent=true，规范 §10.5.4：虚线边框）
   { type: 'bpmn:SubProcess', label: 'Event sub-process', width: SIZES.SUBPROCESS_W, height: SIZES.SUBPROCESS_H, symbol: 'subProcessEvent', paletteGroup: 'subProcesses', order: 30, replaceFamily: 'subProcess', isContainer: true, resizable: true, family: 'activity', labelMode: 'internal' },
-  // 事务子流程（规范 §10.5.6：双线边框；恒展开态。创建尺寸=任务盒：2026-11-04 用户定规
-  // "临时/事务与用户任务一样"——恒展开但缺省小盒，容器内容靠用户展开拖放归位后 resize）
-  { type: 'bpmn:Transaction', label: 'Transaction sub-process', width: SIZES.TASK_W, height: SIZES.TASK_H, symbol: 'transaction', paletteGroup: 'subProcesses', order: 40, replaceFamily: 'subProcess', isContainer: true, resizable: true, family: 'activity', labelMode: 'internal' },
+  // 事务子流程（规范 §10.5.6：双线边框；恒展开态，尺寸与展开子流程一致 350×200）
+  { type: 'bpmn:Transaction', label: 'Transaction sub-process', width: SIZES.SUBPROCESS_W, height: SIZES.SUBPROCESS_H, symbol: 'transaction', paletteGroup: 'subProcesses', order: 40, replaceFamily: 'subProcess', isContainer: true, resizable: true, family: 'activity', labelMode: 'internal' },
   // Ad-hoc 子流程（规范 §10.5.5：底部波浪号标记）。无 paletteGroup=不进创建菜单（「更多元素」
   // 弹框创建走下方折叠条目 100×80（尺寸随 SIZES；2026-11-04 用户定规，原 116×78）；展开形态仍为替换目标（折叠⇄展开，
   // 替换菜单按 replaceFamily/五轴匹配不经 paletteGroup）

@@ -121,10 +121,11 @@ export class BpmnReplaceMenuProvider {
     }
     // 族 id 在闭包外定格（闭包会丢失 optional narrowing）
     const familyId = meta.replaceFamily;
-    // 带内容的子流程（下钻平面有元素/内联子元素）仅允许折叠形态间 morph：
-    // 展开形态=子元素 DI 须迁回主平面（独立需求，见 design-docs 缓执行项），
-    // 跨族=替换处理器不迁移容器子元素、平面内容会被孤儿化
-    const contentLocked = isSubProcessFamily(bo.$type) && planeHasContent(bo);
+    // 带内容的子流程按当前展开态区分：
+    // - 折叠态带下钻平面内容：仅允许折叠形态间 morph（下钻 DI 暂未支持回迁主平面）
+    // - 展开态带内联内容：允许展开态子流程族间互切（如含默认 StartEvent 切换为事件/事务/临时子流程）
+    const hasContent = isSubProcessFamily(bo.$type) && planeHasContent(bo);
+    const isCollapsed = target.isExpanded === false;
 
     // 开始事件候选的宿主语境（三语境合法集见 START_EVENT_ALLOWED，规范
     // Table 10.84/85/86 矩阵）：startEvent 族全量候选 + 中间事件族 morph
@@ -142,7 +143,7 @@ export class BpmnReplaceMenuProvider {
         if (startContext !== undefined && !this.elementTypes.isStartEventFormAllowed(candidate, startContext)) {
           continue;
         }
-        if (contentLocked && !(isSubProcessFamily(candidate.type) && subProcessExpandedOf(candidate) === false)) {
+        if (hasContent && !(isSubProcessFamily(candidate.type) && subProcessExpandedOf(candidate) === (isCollapsed ? false : true))) {
           continue;
         }
         entries[`replace-${metaId(candidate)}`] = {

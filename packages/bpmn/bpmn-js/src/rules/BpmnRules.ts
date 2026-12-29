@@ -315,6 +315,11 @@ export class BpmnRules extends RuleProvider {
     if (type === 'bpmn:BoundaryEvent') {
       return false;
     }
+    // BPMN 2.0.2 §10.3.2：临时子流程（AdHocSubProcess）严禁含 StartEvent / EndEvent
+    if (target.businessObject?.$type === 'bpmn:AdHocSubProcess'
+        && (type === 'bpmn:StartEvent' || type === 'bpmn:EndEvent')) {
+      return false;
+    }
 
     if (isRoot) {
       // 协作存在时根上只放池；否则普通节点直接进流程平面
@@ -498,6 +503,13 @@ export class BpmnRules extends RuleProvider {
   private canContain(shape: any, target: any, rootPools?: boolean): boolean {
     if (this.isRootElement(target)) {
       return !(rootPools ?? this.rootHasPools()) || shape.businessObject?.$type === 'bpmn:Participant';
+    }
+    // BPMN 2.0.2 §10.3.2：临时子流程（AdHocSubProcess）严禁移入 StartEvent / EndEvent
+    if (target.businessObject?.$type === 'bpmn:AdHocSubProcess') {
+      const type = shape.businessObject?.$type;
+      if (type === 'bpmn:StartEvent' || type === 'bpmn:EndEvent') {
+        return false;
+      }
     }
     return isContainerType(target.businessObject?.$type, target.isExpanded);
   }
