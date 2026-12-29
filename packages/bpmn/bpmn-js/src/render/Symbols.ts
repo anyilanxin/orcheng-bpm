@@ -546,16 +546,28 @@ export function drawActivityMarkerRow(
 }
 
 /**
- * 事务子流程边框（规范 §10.5.6：双线边框=外框 + 内框偏移）。偏移 5（自有取值：
- * 外框描边 2 与内框描边 1.5 之间留 1.5 视觉缝，环重接近事件双环比例）。
+ * 事务子流程边框（规范 §10.5.6：双线边框=外框 + 内框偏移）。
+ * 外框与内框描边均取 2（与普通 SubProcess 一致），inset=4 留整 2px 白缝
+ * （外缘 0..2、白缝 2..4、内缘 4..6 全落整数像素，1x/2x 均无发虚），
+ * 同心圆角 rx = outerRadius - inset（5）。
  */
 export function drawTransactionBorder(
   g: Element,
   shape: { width: number; height: number },
   theme: StyleTheme
 ): void {
-  const inset = 5;
-  drawBox(g, 0, 0, shape.width, shape.height, theme, { strokeWidth: 2, radius: 9 });
-  drawBox(g, inset, inset, shape.width - inset * 2, shape.height - inset * 2, theme, { strokeWidth: 1.5, radius: 6, hollow: true });
+  const outerRadius = 9;
+  const strokeWidth = 2;
+  const inset = 4;
+  drawBox(g, 0, 0, shape.width, shape.height, theme, { strokeWidth, radius: outerRadius });
+  drawBox(
+    g,
+    inset,
+    inset,
+    shape.width - inset * 2,
+    shape.height - inset * 2,
+    theme,
+    { strokeWidth, radius: outerRadius - inset, hollow: true }
+  );
 }
 
