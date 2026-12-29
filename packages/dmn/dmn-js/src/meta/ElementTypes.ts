@@ -170,16 +170,10 @@ export function connectionMetaOf(type: string): ConnectionTypeMeta | null {
   return CONNECTION_TYPES.find((m) => m.type === type) ?? null;
 }
 
-/** 需求连线族判定（三类 dmn:*Requirement；关联不在此族） */
-const REQUIREMENT_TYPES: readonly string[] = [
-  'dmn:InformationRequirement',
-  'dmn:KnowledgeRequirement',
-  'dmn:AuthorityRequirement'
-];
+import { isRequirementType } from './RequirementSpec';
 
-export function isRequirementType(type: string | undefined | null): boolean {
-  return type != null && REQUIREMENT_TYPES.includes(type);
-}
+/** 需求连线族判定（转发至 RequirementSpec 单一事实源） */
+export { isRequirementType };
 
 /** DRG 形状（palette 可建的 4 类 + DS）：连线端点/容器判定的事实源 */
 export function isDrgShapeType(type: string | undefined | null): boolean {
@@ -196,6 +190,7 @@ export class DmnElementTypes {
   readonly connections: readonly ConnectionTypeMeta[] = CONNECTION_TYPES;
 
   shapeMetaOf = shapeMetaOf;
+  shapeMeta = shapeMetaOf;
   connectionMetaOf = connectionMetaOf;
   isRequirementType = isRequirementType;
   isDrgShapeType = isDrgShapeType;

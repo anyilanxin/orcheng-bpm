@@ -22,13 +22,20 @@
 import type { DmnViews } from '../DmnViews';
 import type { DmnFactory } from '../../factory/DmnFactory';
 import type { DmnModeling } from '../../command/DmnModeling';
+import type { ModelerMode } from '../../Types';
 
 export interface EditorDeps {
+  /** 画布 DRG 元素（所有 modeling.* 命令第一参，确保 elements.changed 命中画布） */
+  element: any;
   views: DmnViews;
   factory: DmnFactory;
-  modeling: DmnModeling;
-  /** 图侧事件总线（table-js 视图监听 commandStack.changed 重建） */
+  modeling: DmnModeling | null;
+  /** 图侧事件总线（视图监听 commandStack.changed 重建） */
   eventBus: any;
+  /** 当前建模器模式（edit / preview） */
+  mode: ModelerMode;
   /** 词典查询（dmnI18n 同源，支持 {token} 占位）——视图层 UI 文案统一走此通道 */
   t: (text: string, params?: Record<string, string>) => string;
+  /** 注册视图关闭/销毁清理回调 */
+  onClose(fn: () => void): void;
 }

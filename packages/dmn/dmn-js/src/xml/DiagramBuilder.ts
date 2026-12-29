@@ -25,28 +25,18 @@
  * DI 节点来自树上的 dmnDI.diagrams[]（描述驱动解析），此处归一为内部视图
  * 后建图：DecisionService 容器 → 普通 DRG 形状/制品 → 连线（三类需求连线
  * 端点=引用方向，关联=sourceRef/targetRef）。DS 子级画布父级按**引用集**
- * 推导（encapsulatedDecision/outputDecision 引用=子级决策，规范 §11.4），
- * 不按几何包含（DMN 的成员关系是语义引用不是坐标嵌套）。
- * 每个画布元素回挂其 DI 节点（element.di）——画布几何→DI 的同步锚点。
+ * 预建 Map<decisionId, dsShape> 推导（encapsulatedDecision/outputDecision），
+ * 消除 O(N×M) 扫描；需求连线直接透传 host，消除 O(N×E) 反查。
  */
 import type Canvas from 'diagram-js/lib/core/Canvas';
 import type { DmnElementFactory } from '../factory/DmnElementFactory';
+import { REQUIREMENT_SPECS, requirementSource } from '../meta/RequirementSpec';
 import { readDiView, type DiView } from './DiMapper';
 import { mainDiagram, diagramOfElement, referenceId, type DmnParseResult } from './DmnReader';
 
-/** 需求连线宿主（target 侧持有）属性：连线 bo 挂在 target 的集合属性上 */
-const REQUIREMENT_HOST_PROPERTY: Record<string, string> = {
-  'dmn:InformationRequirement': 'informationRequirement',
-  'dmn:KnowledgeRequirement': 'knowledgeRequirement',
-  'dmn:AuthorityRequirement': 'authorityRequirement'
-};
+export { requirementSource };
 
-/** 需求连线 → 源端语义（按描述符属性族取已解析引用） */
-export function requirementSource(bo: any): any | null {
-  return bo.requiredDecision ?? bo.requiredInput ?? bo.requiredKnowledge ?? bo.requiredAuthority ?? null;
-}
-
-/** 语义树全遍历（下钻平面连线建图用） */
+/** 语义树全遍历（改 ID 时 href 全树重写等通用遍历） */
 export function walkSemanticTree(node: any, visit: (bo: any) => void, seen = new Set<unknown>()): void {
   if (!node || typeof node !== 'object' || seen.has(node)) {
     return;
@@ -91,17 +81,31 @@ export class DiagramBuilder {
     });
     this.canvas.setRootElement(root);
 
-    // 1. DecisionService 容器先建（子级决策挂其为画布父级）
+    // 1. DecisionService 容器先建，并预建 decisionId → dsShape 映射（消除 O(N×M) 扫描）
+    const serviceByDecisionId = new Map<string, any>();
     for (const bo of definitions.drgElement ?? []) {
       if (bo.$type === 'dmn:DecisionService') {
-        this.buildShape(bo, diById, root, created);
+        const dsShape = this.buildShape(bo, diById, root, created);
+        if (!dsShape) {
+          continue;
+        }
+        const members = [...(bo.encapsulatedDecision ?? []), ...(bo.outputDecision ?? [])];
+        for (const member of members) {
+          const decisionId = referenceId(member) || member?.id;
+          if (decisionId && !serviceByDecisionId.has(decisionId)) {
+            serviceByDecisionId.set(decisionId, dsShape);
+          }
+        }
       }
     }
 
     // 2. 其余 DRG 形状 + 制品（注记）：DS 成员（引用集）挂 DS，其余挂根
     for (const bo of definitions.drgElement ?? []) {
       if (bo.$type !== 'dmn:DecisionService') {
-        this.buildShape(bo, diById, this.serviceParentOf(bo, definitions, created) ?? root, created);
+        const parent = bo.$type === 'dmn:Decision'
+          ? (serviceByDecisionId.get(bo.id) ?? root)
+          : root;
+        this.buildShape(bo, diById, parent, created);
       }
     }
     for (const bo of definitions.artifact ?? []) {
@@ -110,7 +114,7 @@ export class DiagramBuilder {
       }
     }
 
-    // 3. 连线（端点形状就位后）：需求连线（宿主集合遍历）+ 关联（artifact）
+    // 3. 连线（端点形状就位后）：需求连线（宿主集合遍历，直传 host）+ 关联（artifact）
     this.buildRequirements(definitions, diById, created);
     this.buildAssociations(definitions, diById, created);
   }
@@ -119,7 +123,7 @@ export class DiagramBuilder {
    * 决策/BKM 下钻平面建图：为元素建独立画布根（隐藏图层，切换由
    * PlaneService 驱动）。平面图可不存在（首次下钻空平面）——根不挂 di，
    * 首个内容落平面时由 DmnUpdater 懒建。根 id 用 `{bo.id}_plane`：主图上
-   * 该元素形状已占 bo.id，注册表同 id 冲突。平面内容 G5 接表达式编辑器。
+   * 该元素形状已占 bo.id，注册表同 id 冲突。
    */
   buildElementPlane(bo: any): any {
     const diagram = diagramOfElement(this.state.definitions, bo);
@@ -133,27 +137,10 @@ export class DiagramBuilder {
     return root;
   }
 
-  /** DS 成员判属：encapsulatedDecision/outputDecision 引用集包含该决策 → 父=DS 形状 */
-  private serviceParentOf(bo: any, definitions: any, created: Map<string, any>): any | null {
-    if (bo.$type !== 'dmn:Decision') {
-      return null;
-    }
-    for (const candidate of definitions.drgElement ?? []) {
-      if (candidate.$type !== 'dmn:DecisionService') {
-        continue;
-      }
-      const members = [...(candidate.encapsulatedDecision ?? []), ...(candidate.outputDecision ?? [])];
-      if (members.some((m: any) => m === bo || referenceId(m) === bo.id)) {
-        return created.get(candidate.id) ?? null;
-      }
-    }
-    return null;
-  }
-
-  private buildShape(bo: any, diById: Map<string, DiView>, parent: any, created: Map<string, any>): void {
+  private buildShape(bo: any, diById: Map<string, DiView>, parent: any, created: Map<string, any>): any | null {
     const di = diById.get(bo.id);
     if (!di || di.kind !== 'shape' || created.has(bo.id)) {
-      return;
+      return null;
     }
     const shape = this.elementFactory.createShape({
       id: bo.id,
@@ -170,15 +157,15 @@ export class DiagramBuilder {
     });
     this.canvas.addShape(shape, parent);
     created.set(bo.id, shape);
+    return shape;
   }
 
-  /** 需求连线：遍历各宿主集合，source=required* 引用、target=宿主 */
+  /** 需求连线：遍历各宿主集合，source=required* 引用、target=直传 host（O(N+E)） */
   private buildRequirements(definitions: any, diById: Map<string, DiView>, created: Map<string, any>): void {
     for (const host of definitions.drgElement ?? []) {
-      for (const [type, property] of Object.entries(REQUIREMENT_HOST_PROPERTY)) {
-        void type;
-        for (const bo of host.get?.(property) ?? host[property] ?? []) {
-          this.buildConnection(bo, diById, created);
+      for (const spec of REQUIREMENT_SPECS) {
+        for (const bo of host.get?.(spec.hostProperty) ?? host[spec.hostProperty] ?? []) {
+          this.buildConnection(bo, diById, created, host);
         }
       }
     }
@@ -192,7 +179,12 @@ export class DiagramBuilder {
     }
   }
 
-  private buildConnection(bo: any, diById: Map<string, DiView>, created: Map<string, any>): void {
+  private buildConnection(
+    bo: any,
+    diById: Map<string, DiView>,
+    created: Map<string, any>,
+    requirementHost?: any
+  ): void {
     if (created.has(bo.id)) {
       return;
     }
@@ -201,7 +193,7 @@ export class DiagramBuilder {
       return;
     }
     const sourceBo = bo.$type === 'dmn:Association' ? bo.sourceRef : requirementSource(bo);
-    const targetBo = bo.$type === 'dmn:Association' ? bo.targetRef : this.requirementHost(bo);
+    const targetBo = bo.$type === 'dmn:Association' ? bo.targetRef : requirementHost;
     const source = sourceBo ? created.get(referenceId(sourceBo) || sourceBo.id) : undefined;
     const target = targetBo ? created.get(referenceId(targetBo) || targetBo.id) : undefined;
     if (!source || !target) {
@@ -220,18 +212,6 @@ export class DiagramBuilder {
     });
     this.canvas.addConnection(connection, source.parent);
     created.set(bo.id, connection);
-  }
-
-  /** 需求连线的 target=持有它的宿主（全 DRG 扫描；建图期一次性，规模小） */
-  private requirementHost(bo: any): any | null {
-    for (const host of this.state.definitions.drgElement ?? []) {
-      for (const property of Object.values(REQUIREMENT_HOST_PROPERTY)) {
-        if ((host[property] ?? []).includes(bo)) {
-          return host;
-        }
-      }
-    }
-    return null;
   }
 }
 

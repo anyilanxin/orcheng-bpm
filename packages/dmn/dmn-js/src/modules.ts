@@ -59,6 +59,7 @@ import KeyboardModule from 'diagram-js/lib/features/keyboard';
 import KeyboardMoveSelectionModule from 'diagram-js/lib/features/keyboard-move-selection';
 import ZoomScrollModule from 'diagram-js/lib/navigation/zoomscroll';
 import EditorActionsModule from 'diagram-js/lib/features/editor-actions';
+import DirectEditingModule from 'diagram-js-direct-editing';
 
 // DMN 层
 import { DmnElementTypes, DmnElementTypes as ElementTypesClass } from './meta/ElementTypes';
@@ -81,6 +82,7 @@ import { DmnUpdater } from './behavior/DmnUpdater';
 import { DmnPaletteProvider } from './provider/DmnPaletteProvider';
 import { DmnContextPadProvider } from './provider/DmnContextPadProvider';
 import { DmnExpressionMenuProvider } from './provider/DmnExpressionMenuProvider';
+import { DmnLabelEditingProvider } from './provider/DmnLabelEditingProvider';
 import { DrillBadgeBehavior } from './drill/DrillBadge';
 import { DmnViews } from './views/DmnViews';
 import { DmnDecisionTableModule, DmnLiteralViewModule, DmnBoxedViewModule } from './views/DmnViewModules';
@@ -123,7 +125,8 @@ export const EditorPlatformModules: ModuleDeclaration[] = [
   GridSnappingModule,
   KeyboardModule,
   KeyboardMoveSelectionModule,
-  EditorActionsModule
+  EditorActionsModule,
+  DirectEditingModule
 ];
 
 /** diagram-js 平台特性集（Modeler 全量） */
@@ -193,13 +196,14 @@ export const DmnModelingModule: ModuleDeclaration = {
   'dmnUpdater': ['type', DmnUpdater]
 };
 
-/** palette / context pad / 弹框（DMN 元数据）；抓手/套索工具基座自包含（palette 工具钮） */
+/** palette / context pad / 弹框 / 标签直编（DMN 元数据）；抓手/套索工具基座自包含 */
 export const DmnPaletteModule: ModuleDeclaration = {
-  __depends__: [PaletteModule, ContextPadModule, PopupMenuModule, CreateModule, ConnectModule, DmnModelingModule, HandToolModule, LassoToolModule],
-  __init__: ['dmnPaletteProvider', 'dmnContextPadProvider', 'dmnExpressionMenuProvider'],
+  __depends__: [PaletteModule, ContextPadModule, PopupMenuModule, CreateModule, ConnectModule, DmnModelingModule, HandToolModule, LassoToolModule, DirectEditingModule],
+  __init__: ['dmnPaletteProvider', 'dmnContextPadProvider', 'dmnExpressionMenuProvider', 'dmnLabelEditingProvider'],
   'dmnPaletteProvider': ['type', DmnPaletteProvider],
   'dmnContextPadProvider': ['type', DmnContextPadProvider],
-  'dmnExpressionMenuProvider': ['type', DmnExpressionMenuProvider]
+  'dmnExpressionMenuProvider': ['type', DmnExpressionMenuProvider],
+  'dmnLabelEditingProvider': ['type', DmnLabelEditingProvider]
 };
 
 /** 只读查看器模块集（Viewer） */

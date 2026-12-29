@@ -51,7 +51,10 @@ function drawRectPath(visuals: SVGElement, d: string, theme: StyleTheme, strokeW
   append(visuals, path);
 }
 
-/** DecisionService：粗框（宽 3）+顶带着色+分割线（dividerY 相对值） */
+/** DecisionService 顶带半透明着色：亮/暗双主题与自定义 bioc:fill 下均自适应 */
+const DS_HEADER_BAND_TINT = 'rgba(128, 154, 196, 0.14)';
+
+/** DecisionService：粗框（宽 3）+主题自适应顶带+分割线（dividerY 相对值） */
 export function drawDecisionServiceShape(
   visuals: SVGElement,
   w: number,
@@ -59,9 +62,9 @@ export function drawDecisionServiceShape(
   dividerY: number,
   theme: StyleTheme
 ): void {
-  // 顶带（分割线以上）弱着色：区隔输出决策带与封装区
-  drawRectPath(visuals, `M0,0 H${w} V${dividerY} H0 Z`, { ...theme, stroke: 'none', fill: '#f2f6fc' });
-  drawRectPath(visuals, `M0,0 H${w} V${h} H0 Z`, theme, 3);
+  drawRectPath(visuals, `M0,0 H${w} V${h} H0 Z`, { ...theme, stroke: 'none' }, 0);
+  drawRectPath(visuals, `M0,0 H${w} V${dividerY} H0 Z`, { ...theme, stroke: 'none', fill: DS_HEADER_BAND_TINT }, 0);
+  drawRectPath(visuals, `M0,0 H${w} V${h} H0 Z`, { ...theme, fill: 'none' }, 3);
   const divider = create('path');
   attr(divider, {
     d: `M0,${dividerY} H${w}`,
@@ -136,13 +139,22 @@ export function appendOpenArrow(
   append(visuals, path);
 }
 
-/** 实心圆头（权威需求端头，规范 "a filled circular head"） */
+/** 实心圆头（权威需求端头，规范 "a filled circular head"）：圆心沿连线反方向偏移半径 4 */
 export function appendCircleHead(
   visuals: SVGElement,
+  from: { x: number; y: number },
   tip: { x: number; y: number },
   stroke: string
 ): void {
+  const angle = Math.atan2(tip.y - from.y, tip.x - from.x);
+  const r = 4;
   const circle = create('circle');
-  attr(circle, { cx: tip.x - 4, cy: tip.y, r: 4, fill: stroke, stroke: 'none' });
+  attr(circle, {
+    cx: tip.x - r * Math.cos(angle),
+    cy: tip.y - r * Math.sin(angle),
+    r,
+    fill: stroke,
+    stroke: 'none'
+  });
   append(visuals, circle);
 }

@@ -7,13 +7,13 @@
  * under the terms of the GNU General Public License version 2 only, as
  * published by the Free Software Foundation.  The copyright holder designates
  * this particular file as subject to the "Classpath" exception as provided
- * in the LICENSE file and licenses/ directory that accompany this code.
+ * in the LICENSE file that licenses/ directories that accompany this code.
  *
  * This code is distributed in the hope that it will be useful, but WITHOUT
  * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
  * FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
  * for more details (a copy is included in the licenses/ directory that
- * accompanied this work).
+ * accompanied this code).
  *
  * You should have received a copy of the GNU General Public License version
  * 2 along with this work; if not, write to the Free Software Foundation,
@@ -22,9 +22,10 @@
 /**
  * 语义同步器 · DecisionService 成员调和域（DmnUpdater 协作件）：
  * outputDecision/encapsulatedDecision 引用集 ≡ 画布子级决策集
- * （中心 y 对分割线分区：上=输出、下=封装）。引用变更不入命令栈——撤销经
- * 画布父级命令还原后调和收敛；导入不发 elements.changed 故不扰动未编辑文档往返。
+ * （中心 y 对分割线分区：上=输出、下=封装）。使用 elementRegistry O(1) 定位，
+ * 并在 elements.changed 时仅当涉及 DecisionService 或其成员时触发调和。
  */
+import type ElementRegistry from 'diagram-js/lib/core/ElementRegistry';
 import type { DmnFactory } from '../../factory/DmnFactory';
 import type { DmnDocumentState } from '../../xml/DocumentState';
 import { SIZES } from '../../meta/ElementTypes';
@@ -34,8 +35,29 @@ export class DmnServiceReconcile {
   constructor(
     private readonly factory: DmnFactory,
     private readonly state: DmnDocumentState,
-    private readonly canvas: any
+    private readonly elementRegistry: ElementRegistry
   ) {}
+
+  /** 判断本批变更元素是否可能影响 DecisionService 成员分区 */
+  shouldReconcile(elements: any[]): boolean {
+    if (!elements?.length) {
+      return false;
+    }
+    const hasDs = (this.state.definitions?.drgElement ?? []).some(
+      (bo: any) => bo.$type === 'dmn:DecisionService'
+    );
+    if (!hasDs) {
+      return false;
+    }
+    return elements.some((el) => {
+      const type = el?.businessObject?.$type ?? el?.type;
+      return (
+        type === 'dmn:DecisionService' ||
+        el?.parent?.businessObject?.$type === 'dmn:DecisionService' ||
+        (type === 'dmn:Decision' && this.isReferencedByAnyService(el.businessObject))
+      );
+    });
+  }
 
   /** 全 DS 重算幂等；撤销经画布父级命令还原后由 elements.changed 收敛 */
   reconcile(): void {
@@ -43,7 +65,7 @@ export class DmnServiceReconcile {
       if (bo.$type !== 'dmn:DecisionService') {
         continue;
       }
-      const shape = boShapeOf(bo, this.canvas);
+      const shape = this.elementRegistry.get(bo.id) as any;
       if (!shape) {
         continue;
       }
@@ -61,15 +83,22 @@ export class DmnServiceReconcile {
       syncReferenceSet(bo, 'encapsulatedDecision', encapsulated, (t) => this.factory.createReference(t));
     }
   }
-}
 
-function boShapeOf(bo: any, canvas: any): any | null {
-  for (const element of canvas.getRootElement().children ?? []) {
-    if (element.businessObject === bo) {
-      return element;
+  private isReferencedByAnyService(decisionBo: any): boolean {
+    if (!decisionBo?.id) {
+      return false;
     }
+    for (const bo of this.state.definitions.drgElement ?? []) {
+      if (bo.$type !== 'dmn:DecisionService') {
+        continue;
+      }
+      const members = [...(bo.outputDecision ?? []), ...(bo.encapsulatedDecision ?? [])];
+      if (members.some((m: any) => m === decisionBo || referenceId(m) === decisionBo.id)) {
+        return true;
+      }
+    }
+    return false;
   }
-  return null;
 }
 
 /** 引用集整体重排（按 href 复用既有引用盒，减少序列化噪声；新成员经 createRef 建盒；顺序=画布序） */

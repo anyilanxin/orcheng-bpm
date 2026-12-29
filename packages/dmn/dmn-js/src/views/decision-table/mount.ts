@@ -22,10 +22,7 @@
 /**
  * 决策表装配层（table-js 底座）：Table 实例（独立注入器，selection +
  * interaction-events 特性）、组件注册（稳定引用）、模型→Sheet 换根重建、
- * 事件接线（双击编辑/命令栈变更/列宽固化）与生命周期。
- * 陷阱契约：命令在 Inferno 事件栈内同步顶层重渲失效——命令后 rebuild 必须
- * rAF 跳栈；rebuild 先清编辑态再换根；组件引用必须稳定（新函数体=Inferno
- * 不同组件类型→整树卸载重建，零抖动前提）。
+ * 事件接线（双击编辑/rAF 合并去重与局部重渲/列宽固化）与生命周期清理。
  */
 import { createElement } from 'inferno-create-element';
 import Table from 'table-js';
@@ -33,7 +30,8 @@ import selectionModule from 'table-js/lib/features/selection';
 import interactionEventsModule from 'table-js/lib/features/interaction-events';
 import type { DmnFactory } from '../../factory/DmnFactory';
 import type { DmnModeling } from '../../command/DmnModeling';
-import { buildSheetModel, syncTableMetrics, type ColSpec } from './sheet';
+import type { ModelerMode } from '../../Types';
+import { buildSheetModel, structureSignature, syncTableMetrics, type ColSpec } from './sheet';
 import type { EditState } from './editing';
 import { createTableCommands } from './commands';
 import { createColumnTools } from './columns';
@@ -42,11 +40,15 @@ import { createBodyCell } from './body';
 import { createTitleBar } from './titleBar';
 
 export interface TableEditorDeps {
+  /** 画布 DRG 元素（所有 modeling.* 命令第一参） */
+  element: any;
   factory: DmnFactory;
-  modeling: DmnModeling;
-  /** 图（diagram-js）侧事件总线——命令栈变更监听源（Table 实例自带独立注入器） */
+  modeling: DmnModeling | null;
+  /** 图（diagram-js）侧事件总线——命令栈变更监听源 */
   eventBus: any;
-  /** 词典查询（dmnI18n 同源，支持 {token} 占位）——决策表 UI 文案统一走此通道 */
+  /** 当前建模器模式 */
+  mode: ModelerMode;
+  /** 词典查询（dmnI18n 同源，支持 {token} 占位） */
   t: (text: string, params?: Record<string, string>) => string;
 }
 
@@ -57,8 +59,13 @@ export function mountDecisionTable(
 ): { rebuild: () => void; destroy: () => void } {
   const h = createElement;
   const edit: EditState = { cellId: null, kind: null };
-  const decisionBo: any = table.$parent;
+  const decisionBo: any = deps.element?.businessObject ?? table.$parent;
+  const editable = deps.mode === 'edit' && !!deps.modeling;
   let colSpecs: ColSpec[] = [];
+  let lastSignature = '';
+  let destroyed = false;
+  let changeRafId: number | null = null;
+  let solidifyRafId: number | null = null;
 
   const instance = new Table({
     container,
@@ -67,8 +74,11 @@ export function mountDecisionTable(
   } as any);
 
   const rerenderTreeLocal = (): void => {
+    if (destroyed) return;
     const root = instance.get('sheet').getRoot();
-    instance.get('changeSupport').elementsChanged([root]);
+    if (root) {
+      instance.get('changeSupport').elementsChanged([root]);
+    }
   };
 
   const cancelEdit = (): void => {
@@ -78,39 +88,52 @@ export function mountDecisionTable(
     rerenderTreeLocal();
   };
 
-  const commands = createTableCommands(deps, table, edit);
+  const commands = createTableCommands({
+    element: deps.element,
+    factory: deps.factory,
+    modeling: deps.modeling
+  }, table, edit);
   const columns = createColumnTools(container, () => colSpecs, rerenderTreeLocal, deps.t);
-  const header = createHeaderTools({ table, commands, columns, t: deps.t });
-  const bodyCell = createBodyCell({ instance, edit, commands, getColSpecs: () => colSpecs, cancelEdit, t: deps.t });
-  const titleBar = createTitleBar({ table, decisionBo, edit, modeling: deps.modeling, rerender: rerenderTreeLocal, cancelEdit, t: deps.t });
+  const header = createHeaderTools({ table, commands, columns, mode: deps.mode, t: deps.t });
+  const bodyCell = createBodyCell({ instance, edit, commands, getColSpecs: () => colSpecs, cancelEdit, mode: deps.mode, t: deps.t });
+  const titleBar = createTitleBar({
+    element: deps.element,
+    table,
+    decisionBo,
+    edit,
+    modeling: deps.modeling,
+    mode: deps.mode,
+    rerender: rerenderTreeLocal,
+    cancelEdit,
+    t: deps.t
+  });
 
   // ---- 模型 → Sheet 换根重建 ----
   const rebuild = (): void => {
-    // 先清编辑态再换根：渲染发生在 setRoot（root.added → Renderer）时，
-    // 尾部清空会令编辑控件被新树原样重渲（input 残留根因）
+    if (destroyed) return;
     edit.cellId = null;
     edit.kind = null;
     const sheet = instance.get('sheet');
     const built = buildSheetModel(table);
     colSpecs = built.colSpecs;
+    lastSignature = structureSignature(table);
     sheet.setRoot(null);
     sheet.setRoot({ id: 'dmn-decision-table', rows: [], cols: built.cols });
     built.rows.forEach((row) => sheet.addRow(row));
-    // addRow 只发 row.add；TableComponent 仅订阅根级 elementsChanged——建满后手动触发整树重渲
     instance.get('changeSupport').elementsChanged([sheet.getRoot()]);
   };
 
-  // ---- 组件注册（稳定组件引用——getComponent 若每次返回新函数体会被 Inferno
-  // 判为不同组件类型而整树卸载重建，th 内联宽/手柄全丢） ----
+  // ---- 组件注册（稳定组件引用） ----
   const HeadComponent = ({ cols }: any) => h('thead', { class: 'tjs-head' },
     h('tr', { class: 'tjs-head-row' },
       cols.map((col: any, i: number) => header.headerCell(colSpecs[i], col.id)))
   );
   const BodyComponent = ({ rows }: any) => h('tbody', { class: 'tjs-body' },
-    rows.map((row: any) => h('tr', { class: 'tjs-row', 'data-element-id': row.id },
-      row.cells.map((cell: any, i: number) => bodyCell(cell, i))))
+    rows.map((row: any, rowIndex: number) => h('tr', { class: 'tjs-row', 'data-element-id': row.id },
+      row.cells.map((cell: any, colIndex: number) => bodyCell(cell, colIndex, rowIndex, rows.length))))
   );
   const FootComponent = () => {
+    if (!editable) return null;
     const inputs: any[] = table.get('input') ?? [];
     const outputs: any[] = table.get('output') ?? [];
     const annotations: any[] = table.get('annotation') ?? [];
@@ -119,7 +142,7 @@ export function mountDecisionTable(
         h('button', {
           class: 'action-icon tjs-plus',
           type: 'button',
-          title: 'Add rule',
+          title: deps.t('Add rule'),
           onClick: (e: MouseEvent) => { e.preventDefault(); commands.addRule(); }
         }, '+')
       ])
@@ -137,34 +160,46 @@ export function mountDecisionTable(
   components.onGetComponent('table.head', () => HeadComponent);
   components.onGetComponent('table.body', () => BodyComponent);
   components.onGetComponent('table.foot', () => FootComponent);
-  // 选择变化 → 整树重渲（TableComponent 订阅在根 id 上，选择只发 selection.changed）
   instance.get('eventBus').on('selection.changed', rerenderTreeLocal);
 
-  // 双击就地编辑（单击已被 SelectionBehavior 占用为选择；仅数据格，行号格除外）
+  // 双击就地编辑（输入/输出/注解均支持；行号格除外，只读态禁止）
   instance.get('eventBus').on('cell.dblclick', ({ id }: any) => {
+    if (!editable) return;
     const cell = instance.get('elementRegistry').get(id);
-    if (!cell || !cell.businessObject || !cell.row) return;
+    if (!cell || !cell.row) return;
     const spec = colSpecs[cell.col ? cell.row.root.cols.indexOf(cell.col) : -1];
     if (!spec || spec.colType === 'rownum') return;
+    if (!cell.businessObject && spec.colType !== 'annotation') return;
     edit.cellId = id;
     edit.kind = 'cell';
     rerenderTreeLocal();
   });
 
-  // 图侧命令栈变更（建模/撤销/重做）→ 整表换根重建。
-  // 经 rAF 跳出 Inferno 合成事件栈：编辑提交（keydown/blur listener 内发命令）
-  // 同步触发 Renderer 顶层 render(null)+render(table) 会失效——栈内只有组件级
-  // forceUpdate 可靠
+  // 图侧命令栈变更 → 同帧 rAF 合并去重；纯文本变更走局部重渲，结构变更才整表 rebuild
   const onDiagramChanged = (): void => {
-    requestAnimationFrame(() => rebuild());
+    if (destroyed || changeRafId !== null) return;
+    changeRafId = requestAnimationFrame(() => {
+      changeRafId = null;
+      if (destroyed) return;
+      const nextSig = structureSignature(table);
+      if (nextSig === lastSignature) {
+        edit.cellId = null;
+        edit.kind = null;
+        rerenderTreeLocal();
+      } else {
+        rebuild();
+      }
+    });
   };
   deps.eventBus.on('commandStack.changed', onDiagramChanged);
 
   rebuild();
 
-  // 首测固化：渲染后一帧把未记忆列宽写默认/测量值 → 经 vdom 下发稳定
   const solidifyColumnWidths = (): void => {
-    requestAnimationFrame(() => {
+    if (destroyed || solidifyRafId !== null) return;
+    solidifyRafId = requestAnimationFrame(() => {
+      solidifyRafId = null;
+      if (destroyed) return;
       const row = container.querySelector('.tjs-head-row');
       if (!row) return;
       syncTableMetrics(container);
@@ -176,6 +211,15 @@ export function mountDecisionTable(
   return {
     rebuild,
     destroy: () => {
+      destroyed = true;
+      if (changeRafId !== null) {
+        cancelAnimationFrame(changeRafId);
+        changeRafId = null;
+      }
+      if (solidifyRafId !== null) {
+        cancelAnimationFrame(solidifyRafId);
+        solidifyRafId = null;
+      }
       deps.eventBus.off('commandStack.changed', onDiagramChanged);
       header.closeClauseEditor();
       try {

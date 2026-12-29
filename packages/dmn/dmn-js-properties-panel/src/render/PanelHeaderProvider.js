@@ -1,14 +1,12 @@
 import {
-  getLabel
-} from '@orcheng/dmn-js';
-
-import {
+  getLabel,
   getBusinessObject,
   is
 } from '@orcheng/dmn-js';
 
-
 import iconsByType from '../icons';
+
+{ /* Required to break up imports, see https://github.com/babel/babel/issues/15156 */ }
 
 export function getConcreteType(element) {
   const {
@@ -18,30 +16,48 @@ export function getConcreteType(element) {
   return getRawType(elementType);
 }
 
-export const PanelHeaderProvider = {
+/**
+ * 创建面板头部提供者：支持运行时注入 dmnElementIconRenderer（缺省回落内置 SVG）与 i18n translate。
+ */
+export function createPanelHeaderProvider(translate, iconRenderer) {
+  const t = translate || ((text) => text);
 
-  getElementLabel: (element) => {
+  return {
+    getElementLabel: (element) => {
+      if (is(element, 'dmn:Definitions')) {
+        return getBusinessObject(element).get('name');
+      }
 
-    if (is(element, 'dmn:Definitions'))
-      return getBusinessObject(element).get('name');
+      return getLabel(element);
+    },
 
-    return getLabel(element);
-  },
+    getElementIcon: (element) => {
+      if (typeof iconRenderer === 'function') {
+        const rendered = iconRenderer(element);
+        if (rendered) {
+          return typeof rendered === 'function'
+            ? rendered
+            : () => <span class="bio-properties-panel-header-type-icon" dangerouslySetInnerHTML={ { __html: rendered } }></span>;
+        }
+      }
 
-  getElementIcon: (element) => {
-    const concreteType = getConcreteType(element);
+      const concreteType = getConcreteType(element);
 
-    return iconsByType[ concreteType ];
-  },
+      return iconsByType[ concreteType ];
+    },
 
-  getTypeLabel: (element) => {
-    const concreteType = getConcreteType(element);
+    getTypeLabel: (element) => {
+      const concreteType = getConcreteType(element);
 
-    return concreteType
-      .replace(/(\B[A-Z])/g, ' $1')
-      .replace(/(\bNon Interrupting)/g, '($1)');
-  }
-};
+      return t(concreteType
+        .replace(/(\B[A-Z])/g, ' $1')
+        .replace(/(\bNon Interrupting)/g, '($1)'));
+    }
+  };
+}
+
+/** 向后兼容默认导出对象 */
+export const PanelHeaderProvider = createPanelHeaderProvider();
 
 
 // helpers ///////////////////////

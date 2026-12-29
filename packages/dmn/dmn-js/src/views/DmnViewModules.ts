@@ -51,14 +51,19 @@ class DecisionTableProvider {
         let tableView: { rebuild: () => void; destroy: () => void } | null = mountDecisionTable(
           host,
           bo.decisionLogic,
-          { factory: ctx.factory, modeling: ctx.modeling, eventBus: ctx.eventBus, t: ctx.t }
+          {
+            element: ctx.element,
+            factory: ctx.factory,
+            modeling: ctx.modeling,
+            eventBus: ctx.eventBus,
+            mode: ctx.mode,
+            t: ctx.t
+          }
         );
-        const onClosed = (): void => {
+        ctx.onClose(() => {
           tableView?.destroy();
           tableView = null;
-          ctx.eventBus.off('dmnViews.closed', onClosed);
-        };
-        ctx.eventBus.on('dmnViews.closed', onClosed);
+        });
       }
     } satisfies ViewProvider);
   }

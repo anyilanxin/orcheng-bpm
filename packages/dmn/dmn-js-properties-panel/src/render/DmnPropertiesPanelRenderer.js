@@ -32,7 +32,8 @@ export default class DmnPropertiesPanelRenderer {
       parent,
       layout: layoutConfig,
       description: descriptionConfig,
-      tooltip: tooltipConfig
+      tooltip: tooltipConfig,
+      dmnElementIconRenderer: iconRendererConfig
     } = config || {};
 
     this._eventBus = eventBus;
@@ -40,6 +41,7 @@ export default class DmnPropertiesPanelRenderer {
     this._layoutConfig = layoutConfig;
     this._descriptionConfig = descriptionConfig;
     this._tooltipConfig = tooltipConfig;
+    this._iconRendererConfig = iconRendererConfig;
 
     this._container = domify(
       '<div style="height: 100%" tabindex="-1" class="bio-properties-panel-container"></div>'
@@ -50,6 +52,7 @@ export default class DmnPropertiesPanelRenderer {
     commandStack && setupKeyboard(this._container, eventBus, commandStack);
 
     eventBus.on('diagram.destroy', () => {
+      this._destroy();
       this.detach();
     });
 
@@ -62,7 +65,7 @@ export default class DmnPropertiesPanelRenderer {
       this._render(element);
     });
 
-    eventBus.on('detach', (event) => {
+    eventBus.on('detach', () => {
       this.detach();
     });
 
@@ -155,6 +158,7 @@ export default class DmnPropertiesPanelRenderer {
 
   _render(element) {
     const canvas = this._injector.get('canvas');
+    const iconRenderer = this._iconRendererConfig || this._injector.get('config.dmnElementIconRenderer', false);
 
     if (!element) {
       element = canvas.getRootElement();
@@ -172,6 +176,7 @@ export default class DmnPropertiesPanelRenderer {
         layoutConfig={ this._layoutConfig }
         descriptionConfig={ this._descriptionConfig }
         tooltipConfig={ this._tooltipConfig }
+        iconRenderer={ iconRenderer }
       />,
       this._container
     );

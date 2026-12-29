@@ -30,7 +30,7 @@ export interface EditState {
   kind: 'cell' | 'colname' | 'coltype' | null;
 }
 
-/** 就地编辑输入控件（Enter/失焦提交、Escape 取消） */
+/** 就地编辑输入控件（挂载即自动聚焦并全选，Enter/失焦提交、Escape 取消） */
 export function editInput(value: string, onCommit: (v: string) => void, onCancel: () => void): any {
   const h = createElement;
   let current = value;
@@ -44,6 +44,13 @@ export function editInput(value: string, onCommit: (v: string) => void, onCancel
   return h('input', {
     class: 'content-editable-input',
     value,
+    ref: (node: HTMLInputElement | null) => {
+      if (node && !node.dataset.autoFocused) {
+        node.dataset.autoFocused = '1';
+        node.focus();
+        node.select();
+      }
+    },
     onClick: (e: MouseEvent) => e.stopPropagation(),
     onInput: (e: any) => { current = e.target.value; },
     onBlur: () => finish(true),

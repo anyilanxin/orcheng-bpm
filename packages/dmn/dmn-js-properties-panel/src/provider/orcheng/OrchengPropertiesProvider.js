@@ -82,9 +82,10 @@ function updateGeneralGroup(groups, element) {
   entries.splice(idIndex + 1, 0, ...VersionTagProps({ element }));
 }
 
-function HistoryCleanupGroup(element) {
+function HistoryCleanupGroup(element, injector) {
+  const translate = injector.get('translate');
   const group = {
-    label: 'History cleanup',
+    label: translate('History cleanup'),
     id: 'Orcheng__HistoryCleanup',
     component: Group,
     entries: [

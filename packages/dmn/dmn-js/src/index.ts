@@ -26,12 +26,38 @@ export { Viewer, NavigatedViewer } from './Viewer';
 export type { ViewerOptions } from './Viewer';
 export type { ModelerMode } from './Types';
 export type { ModdleExtension } from './meta/ModdleExtension';
-export { DmnElementTypes, SIZES, SHAPE_TYPES, CONNECTION_TYPES, bkmExpressionMode, isDrillableElement } from './meta/ElementTypes';
-export type { BkmExpressionMode } from './meta/ElementTypes';
+export {
+  DmnElementTypes,
+  SIZES,
+  SHAPE_TYPES,
+  CONNECTION_TYPES,
+  bkmExpressionMode,
+  decisionExpressionMode,
+  isDrillableElement
+} from './meta/ElementTypes';
+export type { BkmExpressionMode, DecisionExpressionMode } from './meta/ElementTypes';
+export {
+  REQUIREMENT_SPECS,
+  requirementSpecOf,
+  isRequirementType,
+  requirementRefProperty,
+  requirementPairOf
+} from './meta/RequirementSpec';
+export type { RequirementPair, RequirementSpec } from './meta/RequirementSpec';
+export {
+  EXPRESSION_KINDS,
+  ENGINE_EXPRESSION_LANGUAGES,
+  expressionMetaOf,
+  expressionLabelOf,
+  createExpression,
+  ensureVariable
+} from './meta/ExpressionRegistry';
+export type { ExpressionKind, ExpressionKindMeta } from './meta/ExpressionRegistry';
 export { is, isAny, getBusinessObject, getLabel } from './meta/ElementUtil';
 export { DmnIcons, dmnIconBody } from './icons/DmnIconSet';
 export type { DmnIconName } from './icons/DmnIconSet';
 export { DmnRules, connectionTypeFor } from './rules/DmnRules';
+export { DmnLabelEditingProvider } from './provider/DmnLabelEditingProvider';
 export { mainDiagram, diagramOfElement, referenceId } from './xml/DmnReader';
 export type { DiView } from './xml/DiMapper';
 export {
@@ -45,5 +71,14 @@ export {
   DmnPaletteModule
 } from './modules';
 export { DmnFactory } from './factory/DmnFactory';
+export { DmnModdle } from './meta/DmnModdle';
 export { DmnModeling } from './command/DmnModeling';
 export { DmnUpdater } from './behavior/DmnUpdater';
+export { DmnViews } from './views/DmnViews';
+export type { ViewProvider } from './views/DmnViews';
+export type { EditorDeps } from './views/shared/types';
+export {
+  DmnDecisionTableModule,
+  DmnLiteralViewModule,
+  DmnBoxedViewModule
+} from './views/DmnViewModules';

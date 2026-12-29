@@ -30,7 +30,7 @@ import BaseRenderer from 'diagram-js/lib/draw/BaseRenderer';
 import type EventBus from 'diagram-js/lib/core/EventBus';
 import type TextUtil from 'diagram-js/lib/util/Text';
 import { append, attr, create } from 'tiny-svg';
-import { SIZES } from '../meta/ElementTypes';
+import { SIZES, type DmnElementTypes } from '../meta/ElementTypes';
 import { SHAPE_OUTLINES, type ShapeOutlineName } from '../icons/DmnIconSet';
 import {
   drawDecisionServiceShape,
@@ -65,15 +65,28 @@ const TIP_RETREAT = 2;
 const DASH_REQUIREMENT = '6 4';
 const DASH_ASSOCIATION = '4 4';
 
+type ShapeDrawFn = (renderer: DmnRenderer, visuals: SVGElement, shape: any, theme: StyleTheme) => void;
+
+const SHAPE_RENDERERS: Record<string, ShapeDrawFn> = {
+  'dmn:Decision': (r, v, s, t) => r.drawAssetShape(v, 'decision', s.width, s.height, t),
+  'dmn:BusinessKnowledgeModel': (r, v, s, t) => r.drawAssetShape(v, 'business-knowledge', s.width, s.height, t),
+  'dmn:InputData': (r, v, s, t) => r.drawAssetShape(v, 'input-data', s.width, s.height, t),
+  'dmn:KnowledgeSource': (r, v, s, t) => r.drawAssetShape(v, 'knowledge-source', s.width, s.height, t),
+  'dmn:DecisionService': (_r, v, s, t) =>
+    drawDecisionServiceShape(v, s.width, s.height, s.dividerY ?? SIZES.SERVICE_DIVIDER_Y, t),
+  'dmn:TextAnnotation': (_r, v, s, t) => drawTextAnnotationShape(v, s.width, s.height, t)
+};
+
 export class DmnRenderer extends BaseRenderer {
-  static $inject = ['eventBus', 'textRenderer', 'config.dmnRenderer', 'elementRegistry', 'graphicsFactory'];
+  static $inject = ['eventBus', 'textRenderer', 'config.dmnRenderer', 'elementRegistry', 'graphicsFactory', 'dmnElementTypes'];
 
   constructor(
     eventBus: EventBus,
     private readonly textUtil: TextUtil,
     config: DmnRendererConfig,
     private readonly elementRegistry: any,
-    private readonly graphicsFactory: any
+    private readonly graphicsFactory: any,
+    private readonly elementTypes: DmnElementTypes
   ) {
     super(eventBus, 1500);
     this.config = { ...DEFAULT_CONFIG, ...config };
@@ -111,51 +124,29 @@ export class DmnRenderer extends BaseRenderer {
 
   override canRender(element: any): boolean {
     const type = element.businessObject?.$type ?? element.type;
-    return typeof type === 'string' && type.startsWith('dmn:');
+    return typeof type === 'string' && type.startsWith('dmn:') &&
+      (this.elementTypes.shapeMetaOf(type) !== null || this.elementTypes.connectionMetaOf(type) !== null);
   }
 
   override drawShape(visuals: SVGElement, shape: any): SVGElement {
     const type = shape.businessObject?.$type ?? shape.type;
     const theme = this.themeFor(shape);
-    switch (type) {
-      case 'dmn:Decision':
-        this.drawAssetShape(visuals, 'decision', shape.width, shape.height, theme);
-        break;
-      case 'dmn:BusinessKnowledgeModel':
-        this.drawAssetShape(visuals, 'business-knowledge', shape.width, shape.height, theme);
-        break;
-      case 'dmn:InputData':
-        this.drawAssetShape(visuals, 'input-data', shape.width, shape.height, theme);
-        break;
-      case 'dmn:KnowledgeSource':
-        this.drawAssetShape(visuals, 'knowledge-source', shape.width, shape.height, theme);
-        break;
-      case 'dmn:DecisionService':
-        drawDecisionServiceShape(
-          visuals,
-          shape.width,
-          shape.height,
-          shape.dividerY ?? SIZES.SERVICE_DIVIDER_Y,
-          theme
-        );
-        break;
-      case 'dmn:TextAnnotation':
-        drawTextAnnotationShape(visuals, shape.width, shape.height, theme);
-        break;
-      default: {
-        // 未登记形状按平边矩形兜位（不 fuchsia：未知类型至少可见可选中）
-        const rect = create('rect');
-        attr(rect, {
-          x: 0,
-          y: 0,
-          width: shape.width,
-          height: shape.height,
-          fill: theme.fill,
-          stroke: theme.stroke,
-          'stroke-width': LINE_WIDTH
-        });
-        append(visuals, rect);
-      }
+    const draw = SHAPE_RENDERERS[type];
+    if (draw) {
+      draw(this, visuals, shape, theme);
+    } else {
+      // 未登记形状按平边矩形兜位（不 fuchsia：未知类型至少可见可选中）
+      const rect = create('rect');
+      attr(rect, {
+        x: 0,
+        y: 0,
+        width: shape.width,
+        height: shape.height,
+        fill: theme.fill,
+        stroke: theme.stroke,
+        'stroke-width': LINE_WIDTH
+      });
+      append(visuals, rect);
     }
     this.drawName(visuals, shape, type);
     return visuals;
@@ -167,7 +158,7 @@ export class DmnRenderer extends BaseRenderer {
    * 平均尺度补偿（横/纵回归基准厚；残差=元素宽高比偏离资产比的度，
    * 默认尺寸 ±20% 内不可辨），随画布缩放语义与其余图形一致。
    */
-  private drawAssetShape(
+  drawAssetShape(
     visuals: SVGElement,
     name: ShapeOutlineName,
     w: number,
@@ -226,7 +217,7 @@ export class DmnRenderer extends BaseRenderer {
     } else if (type === 'dmn:KnowledgeRequirement') {
       appendOpenArrow(visuals, prev, tip, stroke);
     } else if (type === 'dmn:AuthorityRequirement') {
-      appendCircleHead(visuals, tip, stroke);
+      appendCircleHead(visuals, prev, tip, stroke);
     }
     return visuals;
   }

@@ -15,9 +15,7 @@
  * version 2 for more details (a copy is included in the licenses/ directory
  * that accompanied this work).
  */
-/** 名字头就地编辑（对齐决策表标题条交互：点击名→覆盖输入框，Enter/失焦提交、Esc 放弃）。
- * nameSel 参数化名字元素选择器（LE=.decision-name、boxed=.element-name——
- * 原 ExpressionViews 版硬编码 .decision-name 致 boxed 名字点击无响应，拆分时修正）。 */
+/** 名字头就地编辑（对齐决策表标题条交互：点击名→覆盖输入框，Enter/失焦提交、Esc 放弃）。 */
 import type { EditorDeps } from './types';
 
 export function startNameEdit(
@@ -28,6 +26,7 @@ export function startNameEdit(
   deps: EditorDeps,
   rerender: () => void
 ): void {
+  if (!deps.modeling || deps.mode !== 'edit') return;
   const existing = host.querySelector(`${nameSel}.editing`);
   if (existing) return;
   const nameEl = host.querySelector(nameSel);
@@ -46,9 +45,8 @@ export function startNameEdit(
     if (done) return;
     done = true;
     if (save && input.value && input.value !== current) {
-      deps.modeling.updateModdleProperties(bo, bo, { name: input.value });
+      deps.modeling!.updateModdleProperties(deps.element, bo, { name: input.value });
     }
-    // 命令与放弃两路都重渲（保存后视图须显示新名——命令不触发视图重建）
     rerender();
   };
   input.addEventListener('blur', () => finish(true));
