@@ -3,12 +3,9 @@ updates:
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
-      interval: "monthly"
-    open-pull-requests-limit: 5
-    ignore:
-      # 仅自动接收补丁/小版本与安全更新，跨主版本由人工评估升级
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 100
     labels:
       - "dependencies"
       - "javascript"
@@ -16,8 +13,9 @@ updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "monthly"
-    open-pull-requests-limit: 5
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 100
     labels:
       - "dependencies"
       - "ci"
