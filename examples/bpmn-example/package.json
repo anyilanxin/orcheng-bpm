@@ -26,7 +26,7 @@
     "@orcheng/linting": "workspace:*",
     "@orcheng/properties-panel": "workspace:*",
     "bpmn-js-color-picker": "catalog:",
-    "diagram-js": "^15.28.1",
+    "diagram-js": "^15.30.1",
     "diagram-js-grid": "catalog:",
     "diagram-js-minimap": "catalog:",
     "monaco-editor": "catalog:",
