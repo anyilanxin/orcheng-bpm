@@ -19,8 +19,8 @@ catalogs:
       specifier: ^0.2.4
       version: 0.2.4
     '@carbon/icons':
-      specifier: ^11.92.0
-      version: 11.92.0
+      specifier: ^11.94.0
+      version: 11.94.0
     '@codemirror/autocomplete':
       specifier: ^6.20.4
       version: 6.20.4
@@ -869,7 +869,7 @@ importers:
     dependencies:
       '@carbon/icons':
         specifier: 'catalog:'
-        version: 11.92.0
+        version: 11.94.0
       '@codemirror/autocomplete':
         specifier: 'catalog:'
         version: 6.20.4
@@ -1455,8 +1455,8 @@ packages:
   '@bpmn-io/semver-compat@0.1.0':
     resolution: {integrity: sha512-hIcW42Ku92MUioL6aknDbRoW1jK8ZEqIe8qZZ+d3cjitDO+PMEFFXj/sezJYIHMe8elu4CBz9qpjkV8WIVG9qw==}
 
-  '@carbon/icons@11.92.0':
-    resolution: {integrity: sha512-Xtb4IH/huGjbk25Un6ugDuBC4CtbbNndUGZoc4qjv2cyPAy75VwKQ802gskur/R1+ZOs+aWFK+Vqve6LntIEfg==}
+  '@carbon/icons@11.94.0':
+    resolution: {integrity: sha512-hKqrxI8rJszEbf3qWEeZPhJuKxKaFAOfviqBoxux0aO/CrSzGazFapmX9tJ04eXtuGZfoonn+BgwNOgDF/x4mg==}
 
   '@codemirror/autocomplete@6.20.4':
     resolution: {integrity: sha512-yF8RhOf2SXlg00+qtupzLhrglcas61boqaONiNcbPIebHCpJocpqTBA6dyrtUrQO47hqyTdeob/3XnYilT7TaQ==}
@@ -3705,7 +3705,7 @@ snapshots:
     dependencies:
       semver: 7.8.6
 
-  '@carbon/icons@11.92.0':
+  '@carbon/icons@11.94.0':
     dependencies:
       '@ibm/telemetry-js': 1.12.0
 
