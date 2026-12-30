@@ -959,11 +959,11 @@ importers:
         specifier: 'catalog:'
         version: 3.0.2
       inferno:
-        specifier: ^5.6.3
-        version: 5.6.3
+        specifier: ^10.0.1
+        version: 10.0.1
       inferno-create-element:
         specifier: ^5.6.3
-        version: 5.6.3(inferno@5.6.3)
+        version: 5.6.3(inferno@10.0.1)
       inherits-browser:
         specifier: ^0.1.0
         version: 0.1.0
@@ -981,7 +981,7 @@ importers:
         version: 12.3.2(moddle@8.2.1)
       table-js:
         specifier: 'catalog:'
-        version: 9.4.0(diagram-js@15.28.1)(inferno@5.6.3)
+        version: 9.4.0(diagram-js@15.28.1)(inferno@10.0.1)
       tiny-svg:
         specifier: 'catalog:'
         version: 4.1.4
@@ -2820,14 +2820,11 @@ packages:
     peerDependencies:
       inferno: ^5
 
-  inferno-shared@5.6.3:
-    resolution: {integrity: sha512-NzhS62Y6BwfkLNmXS9C0Ie7skY1vIoLrVIYnVrMx1xfTLp/AG+ths4oAJGmWcX/AkVSYl+DjP96HEuUdtGmRRw==}
+  inferno-vnode-flags@10.0.1:
+    resolution: {integrity: sha512-Nm3BD6iWxbhfUKs0Qt6P2NGpTG6Sy6GztGuFz6AjQbT0cTg5ZZL1Y8Bg8FrEuHJi7KNgWFYW88MyIdEQ4d+qmg==}
 
-  inferno-vnode-flags@5.6.3:
-    resolution: {integrity: sha512-1V9Pjz5Erm2sP7xlb4D2zW/U8e3RwU41Ruyn9/apke0BFxbLI+LxxVcKWxom4fPetG6YcBNLpZssy8gkigT9gg==}
-
-  inferno@5.6.3:
-    resolution: {integrity: sha512-2m7bEo/6D+pbxFkFKY/2QOVdknxxXyrXyDdVFobJcQyvfv3985MY+VVwyRZoVJylQG+mzPY5/uDNuXygp8jObA==}
+  inferno@10.0.1:
+    resolution: {integrity: sha512-I2gSQOr2CPWfnza/fldwfpWe8HVh4udxuW+ETlIjA5bjGT9jCF/zYMWFPp/n82t3kdi2RsJjd+vpkjhmsGfn/w==}
 
   inherits-browser@0.1.0:
     resolution: {integrity: sha512-CJHHvW3jQ6q7lzsXPpapLdMx5hDpSF3FSh45pwsj6bKxJJ8Nl8v43i5yXnr3BdfOimGHKyniewQtnAIp3vyJJw==}
@@ -5288,18 +5285,16 @@ snapshots:
 
   ids@3.0.2: {}
 
-  inferno-create-element@5.6.3(inferno@5.6.3):
+  inferno-create-element@5.6.3(inferno@10.0.1):
     dependencies:
-      inferno: 5.6.3
+      inferno: 10.0.1
 
-  inferno-shared@5.6.3: {}
+  inferno-vnode-flags@10.0.1: {}
 
-  inferno-vnode-flags@5.6.3: {}
-
-  inferno@5.6.3:
+  inferno@10.0.1:
     dependencies:
-      inferno-shared: 5.6.3
-      inferno-vnode-flags: 5.6.3
+      csstype: 3.2.3
+      inferno-vnode-flags: 10.0.1
       opencollective-postinstall: 2.0.3
 
   inherits-browser@0.1.0: {}
@@ -5900,11 +5895,11 @@ snapshots:
 
   tabbable@6.5.0: {}
 
-  table-js@9.4.0(diagram-js@15.28.1)(inferno@5.6.3):
+  table-js@9.4.0(diagram-js@15.28.1)(inferno@10.0.1):
     dependencies:
       diagram-js: 15.28.1
       didi: 11.0.1
-      inferno: 5.6.3
+      inferno: 10.0.1
       min-dash: 5.1.0
       min-dom: 5.3.0
       selection-ranges: 4.1.1
