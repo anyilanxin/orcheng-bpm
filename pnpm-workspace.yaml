@@ -8,7 +8,7 @@ packages:
 # @codemirror 安装时已历一次——分组语义见 git 历史）；注释只在区块级维护。
 catalog:
   '@babel/core': ^7.29.13
-  '@babel/plugin-transform-react-jsx': ^7.29.7
+  '@babel/plugin-transform-react-jsx': ^8.1.5
   '@bpmn-io/cm-theme': ^0.2.2
   '@bpmn-io/diagram-js-ui': ^0.2.4
   '@carbon/icons': ^11.92.0
