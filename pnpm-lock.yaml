@@ -121,8 +121,8 @@ catalogs:
       specifier: 12.2.1
       version: 12.2.1
     element-plus:
-      specifier: ^2.14.7
-      version: 2.14.7
+      specifier: ^2.14.10
+      version: 2.14.10
     focus-trap:
       specifier: ^8.2.6
       version: 8.2.6
@@ -371,7 +371,7 @@ importers:
         version: 1.11.23
       element-plus:
         specifier: 'catalog:'
-        version: 2.14.7(vue@3.5.48(typescript@5.9.3))
+        version: 2.14.10(vue@3.5.48(typescript@5.9.3))
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -1082,7 +1082,7 @@ importers:
         version: 6.1.2(vite@8.3.6(esbuild@0.28.2))(vue@3.5.48(typescript@5.9.3))
       element-plus:
         specifier: 'catalog:'
-        version: 2.14.7(vue@3.5.48(typescript@5.9.3))
+        version: 2.14.10(vue@3.5.48(typescript@5.9.3))
       rimraf:
         specifier: 'catalog:'
         version: 6.1.6
@@ -1141,7 +1141,7 @@ importers:
         version: 6.1.2(vite@8.3.6(esbuild@0.28.2))(vue@3.5.48(typescript@5.9.3))
       element-plus:
         specifier: 'catalog:'
-        version: 2.14.7(vue@3.5.48(typescript@5.9.3))
+        version: 2.14.10(vue@3.5.48(typescript@5.9.3))
       rimraf:
         specifier: 'catalog:'
         version: 6.1.6
@@ -1488,8 +1488,8 @@ packages:
   '@codemirror/view@6.43.15':
     resolution: {integrity: sha512-HHsfpqFeHyXLs983pSRe38Xajs0vFWZQ2BuX0m7Ki8w3jZ5iD8cuR3lBz2/5/X53Dhf32SBHKh6rtSTB6tKeGw==}
 
-  '@ctrl/tinycolor@4.2.1':
-    resolution: {integrity: sha512-Vh5uy9Y1JBMId6J1f68TMXnZrTCvNdo9Fu2k0d1YnJngR+sM5kWTKl441c/3TFs+cG0NWOjRWgQ/iaWhbYx+7A==}
+  '@ctrl/tinycolor@4.3.2':
+    resolution: {integrity: sha512-2UDbkHfMvSXVPLkj7VEwS9NMtu/miOOwkHGn7loA8zxUROlwpJF1UYqXfaIHIaHD4o5a80ouir6QyXbimLk9fg==}
     engines: {node: '>=14'}
 
   '@element-plus/icons-vue@2.3.2':
@@ -2521,8 +2521,8 @@ packages:
   electron-to-chromium@1.5.463:
     resolution: {integrity: sha512-nVWNU6ltFjopvOdD44J4zoBkgO0M+WZiFKKFV7EjebOH9z0KNphk6bCEjplXtJofL21ARIuuwWOCsFkBVklm6w==}
 
-  element-plus@2.14.7:
-    resolution: {integrity: sha512-lrG7pZyCS+mpCNVpzxxyu5r35+T6V0hzkAeIwn7HA6to772XSTHKuYCZG51OfzlqaxGbNegLxs650zAF1j43gA==}
+  element-plus@2.14.10:
+    resolution: {integrity: sha512-L1a9UR+xlIWt0jnybHZhRAwT3aH8CXl3bl4GjIB0N4UmjZ6oTiQg65XkdnH2TRNAbjShK+gyoQAVqW4/oRikHA==}
     peerDependencies:
       vue: ^3.3.7
 
@@ -3439,8 +3439,8 @@ packages:
   vscode-uri@3.2.0:
     resolution: {integrity: sha512-m2gXo3bn0G1kT9InzMf07fTbqMbGtyckj3bH5ktLO+1Ssv+yiATZ4dhwaQv9UZWxJh6E9IFGnQyjgWVDWVBDrg==}
 
-  vue-component-type-helpers@3.3.13:
-    resolution: {integrity: sha512-02KCxSmKDhIITjKyJ4QT5csP6L0WoRborLqY/34a40+S9uvMvdNgMV0yVjO3p2Gkz3ZoPmFz/0JsGHacwJYTxw==}
+  vue-component-type-helpers@3.4.5:
+    resolution: {integrity: sha512-Q3SRybg6VB/BWGXDKKjoDNm0N8zyzOB7R00ctW13ePfE5FXU0OQupaNucmXFuMU4aQEzW4p7gvcsvbV1yFbX7A==}
 
   vue-tsc@2.2.12:
     resolution: {integrity: sha512-P7OP77b2h/Pmk+lZdJ0YWs+5tJ6J2+uOQPo7tlBnY44QqQSPYvS0qVT4wqDJgwrZaLe47etJLLQRFia71GYITw==}
@@ -3773,7 +3773,7 @@ snapshots:
       style-mod: 4.1.4
       w3c-keyname: 2.2.8
 
-  '@ctrl/tinycolor@4.2.1': {}
+  '@ctrl/tinycolor@4.3.2': {}
 
   '@element-plus/icons-vue@2.3.2(vue@3.5.48(typescript@5.9.3))':
     dependencies:
@@ -4871,9 +4871,9 @@ snapshots:
 
   electron-to-chromium@1.5.463: {}
 
-  element-plus@2.14.7(vue@3.5.48(typescript@5.9.3)):
+  element-plus@2.14.10(vue@3.5.48(typescript@5.9.3)):
     dependencies:
-      '@ctrl/tinycolor': 4.2.1
+      '@ctrl/tinycolor': 4.3.2
       '@element-plus/icons-vue': 2.3.2(vue@3.5.48(typescript@5.9.3))
       '@floating-ui/dom': 1.8.0
       '@popperjs/core': '@sxzz/popperjs-es@2.11.8'
@@ -4888,7 +4888,7 @@ snapshots:
       memoize-one: 6.0.0
       normalize-wheel-es: 1.2.0
       vue: 3.5.48(typescript@5.9.3)
-      vue-component-type-helpers: 3.3.13
+      vue-component-type-helpers: 3.4.5
 
   entities@2.2.0: {}
 
@@ -5859,7 +5859,7 @@ snapshots:
 
   vscode-uri@3.2.0: {}
 
-  vue-component-type-helpers@3.3.13: {}
+  vue-component-type-helpers@3.4.5: {}
 
   vue-tsc@2.2.12(typescript@5.9.3):
     dependencies:
