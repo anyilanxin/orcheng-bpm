@@ -1,0 +1,21 @@
+<!--
+  Copyright © 2026 Xuanhong Zhou (Anyilanxin, anyilanxin@aliyun.com)
+  SPDX-License-Identifier: MIT
+-->
+<!-- Orcheng BPM brand lockup · dark · ZH：官方方弧 O 单形 + 产品名 + 中文描述性标题；透明底，用于深色表面 -->
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="220" viewBox="0 0 800 220"
+     font-family="-apple-system, 'Helvetica Neue', 'Segoe UI', Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif">
+  <g transform="translate(20,10)">
+    <g stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <path d="M150 19 C140 16 130 15 120 15 H80 C42 15 20 42 20 75 V125 C20 158 42 185 80 185 H120 C158 185 180 158 180 125 V45 C180 39 177 34 172 30" stroke="#3B82F6" stroke-width="11"/>
+      <circle cx="100" cy="100" r="40" stroke="#93B4E8" stroke-width="8"/>
+    </g>
+    <g fill="#3B82F6">
+      <rect x="76" y="84" width="12" height="32" rx="2"/>
+      <rect x="94" y="72" width="12" height="56" rx="2"/>
+      <rect x="118" y="84" width="12" height="32" rx="2"/>
+    </g>
+  </g>
+  <text x="252" y="118" font-size="70" font-weight="700" fill="#F5F8FF">Orcheng BPM</text>
+  <text x="255" y="160" font-size="22" fill="#93B4E8">Web 端 BPMN 2.0 · DMN 1.6 · 动态表单建模工具链</text>
+</svg>
