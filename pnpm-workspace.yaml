@@ -75,7 +75,7 @@ catalog:
   table-js: ^9.4.0
   tiny-svg: ^4.1.4
   turbo: ^2.11.10
-  typescript: ^5.9.3
+  typescript: ^7.1.2
   uuid: 13.0.0
   vite: ^8.3.6
   vite-plugin-babel: ^1.7.3
