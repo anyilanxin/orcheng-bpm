@@ -60,15 +60,13 @@
     "uuid": "catalog:"
   },
   "devDependencies": {
-    "@babel/plugin-transform-react-jsx": "catalog:",
     "@orcheng/bpmn-js": "workspace:*",
     "@orcheng/bpmn-js-properties-panel": "workspace:*",
     "@orcheng/orcheng-bpmn-moddle": "workspace:*",
     "@orcheng/properties-panel": "workspace:*",
     "fs-extra": "catalog:",
     "rimraf": "catalog:",
-    "vite": "catalog:",
-    "vite-plugin-babel": "catalog:"
+    "vite": "catalog:"
   },
   "peerDependencies": {
     "@orcheng/bpmn-js": "*",

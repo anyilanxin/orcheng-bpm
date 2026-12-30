@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { defineConfig } from 'vite';
-import babel from 'vite-plugin-babel';
+import { defineConfig, transformWithOxc } from 'vite';
 
 import pkg from './package.json' with { type: 'json' };
 
@@ -225,19 +224,28 @@ function reactSvgPlugin() {
   };
 }
 
+function preactJsxPlugin() {
+  return {
+    name: 'preact-jsx-in-js',
+    enforce: 'pre',
+    async transform(code, id) {
+      const cleanId = id.split('?')[0];
+      if (!cleanId.endsWith('.js') || cleanId.includes('node_modules')) return null;
+      return transformWithOxc(code, cleanId, {
+        lang: 'jsx',
+        jsx: {
+          runtime: 'automatic',
+          importSource: '@orcheng/properties-panel/preact'
+        }
+      });
+    }
+  };
+}
+
 export default defineConfig({
   plugins: [
     reactSvgPlugin(),
-    babel({
-      babelConfig: {
-        plugins: [
-          ['@babel/plugin-transform-react-jsx', {
-            importSource: '@orcheng/properties-panel/preact',
-            runtime: 'automatic'
-          }]
-        ]
-      }
-    })
+    preactJsxPlugin()
   ],
   resolve: {
     alias: {

@@ -44,6 +44,6 @@ export class BpmnWriter {
     const definitions = this.state.definitions;
     // 导出镜像：definitions 朝向标记反映当前朝向（水平=隐式删除）
     this.orientationService.syncExportMarker(definitions);
-    return new ModdleXmlWriter({ format: true }).toXML(definitions);
+    return new ModdleXmlWriter({ format: true }).toXML(definitions).xml;
   }
 }

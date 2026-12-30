@@ -40,11 +40,11 @@
     "min-dash": "^5.1.0",
     "min-dom": "^5.3.0",
     "moddle": "^8.2.1",
-    "moddle-xml": "^12.3.2",
+    "moddle-xml": "^13.0.0",
     "tiny-svg": "^4.1.4"
   },
   "devDependencies": {
-    "typescript": "^5.9.3",
+    "typescript": "^6.0.3",
     "vite": "^8.4.6"
   }
 }

@@ -42,8 +42,13 @@ declare module 'moddle-xml' {
     fromXML(xml: string, rootHandler: unknown): Promise<FromXmlResult>;
   }
 
+  export interface ToXmlResult {
+    xml: string;
+    warnings: { message: string }[];
+  }
+
   export class Writer {
     constructor(options?: { format?: boolean; preamble?: boolean });
-    toXML(tree: any, writer?: unknown): string;
+    toXML(tree: any, writer?: unknown): ToXmlResult;
   }
 }

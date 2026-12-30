@@ -26,6 +26,6 @@
     "@vitejs/plugin-vue": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vue-tsc": "^2.2.12"
+    "vue-tsc": "^3.4.5"
   }
 }

@@ -40,13 +40,10 @@
     "min-dom": "catalog:"
   },
   "devDependencies": {
-    "@babel/core": "catalog:",
-    "@babel/plugin-transform-react-jsx": "catalog:",
     "@orcheng/bpmn-js": "workspace:*",
     "@orcheng/properties-panel": "workspace:*",
     "rimraf": "catalog:",
-    "vite": "catalog:",
-    "vite-plugin-babel": "catalog:"
+    "vite": "catalog:"
   },
   "peerDependencies": {
     "diagram-js": "*",

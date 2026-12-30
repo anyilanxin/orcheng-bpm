@@ -40,3 +40,7 @@ declare module 'diagram-js-minimap' {
   const minimapModule: any;
   export default minimapModule;
 }
+
+// TS 6 noUncheckedSideEffectImports：子路径样式入口声明
+declare module '@orcheng/bpmn-js/styles';
+declare module '@orcheng/bpmn-js-toolbar/styles';

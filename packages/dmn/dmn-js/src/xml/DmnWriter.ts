@@ -37,6 +37,6 @@ export class DmnWriter {
   constructor(private readonly state: DmnDocumentState) {}
 
   serialize(): string {
-    return new ModdleXmlWriter({ format: true }).toXML(this.state.definitions);
+    return new ModdleXmlWriter({ format: true }).toXML(this.state.definitions).xml;
   }
 }
