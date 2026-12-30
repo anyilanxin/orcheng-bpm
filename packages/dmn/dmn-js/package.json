@@ -42,7 +42,7 @@
     "min-dash": "catalog:",
     "min-dom": "catalog:",
     "moddle": "^8.2.1",
-    "moddle-xml": "^12.3.2",
+    "moddle-xml": "^13.0.0",
     "table-js": "catalog:",
     "tiny-svg": "catalog:"
   },

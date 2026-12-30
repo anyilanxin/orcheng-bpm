@@ -35,3 +35,7 @@ declare module 'table-js/lib/features/interaction-events' {
   const interactionEventsModule: any;
   export default interactionEventsModule;
 }
+
+// TS 6 noUncheckedSideEffectImports：子路径样式入口声明
+declare module '@orcheng/dmn-js/styles';
+declare module '@orcheng/dmn-js-toolbar/styles';

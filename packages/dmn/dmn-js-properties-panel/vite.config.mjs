@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { defineConfig } from 'vite';
-import babel from 'vite-plugin-babel';
+import { defineConfig, transformWithOxc } from 'vite';
 import pkg from './package.json' with { type: 'json' };
 
 const nonbundledDependencies = Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies });
@@ -84,19 +83,28 @@ function copyCssPlugin() {
   };
 }
 
+function preactJsxPlugin() {
+  return {
+    name: 'preact-jsx-in-js',
+    enforce: 'pre',
+    async transform(code, id) {
+      const cleanId = id.split('?')[0];
+      if (!cleanId.endsWith('.js') || cleanId.includes('node_modules')) return null;
+      return transformWithOxc(code, cleanId, {
+        lang: 'jsx',
+        jsx: {
+          runtime: 'automatic',
+          importSource: '@orcheng/properties-panel/preact'
+        }
+      });
+    }
+  };
+}
+
 export default defineConfig({
   plugins: [
     svgComponentPlugin(),
-    babel({
-      babelConfig: {
-        plugins: [
-          ['@babel/plugin-transform-react-jsx', {
-            importSource: '@orcheng/properties-panel/preact',
-            runtime: 'automatic'
-          }]
-        ]
-      }
-    }),
+    preactJsxPlugin(),
     copyCssPlugin()
   ],
   resolve: {

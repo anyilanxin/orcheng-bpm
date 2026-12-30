@@ -69,13 +69,8 @@
     "preact": "catalog:"
   },
   "devDependencies": {
-    "@babel/core": "catalog:",
-    "@babel/plugin-transform-react-jsx": "catalog:",
-    "babel-plugin-inline-react-svg": "catalog:",
-    "babel-plugin-module-resolver": "catalog:",
     "rimraf": "catalog:",
-    "vite": "catalog:",
-    "vite-plugin-babel": "catalog:"
+    "vite": "catalog:"
   },
   "types": "./dist/index.d.ts"
 }
