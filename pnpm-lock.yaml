@@ -440,8 +440,8 @@ importers:
         specifier: ^8.2.1
         version: 8.2.1
       moddle-xml:
-        specifier: ^12.3.2
-        version: 12.3.2(moddle@8.2.1)
+        specifier: ^13.0.0
+        version: 13.0.0(moddle@8.2.1)
       tiny-svg:
         specifier: ^4.1.4
         version: 4.1.4
@@ -977,8 +977,8 @@ importers:
         specifier: ^8.2.1
         version: 8.2.1
       moddle-xml:
-        specifier: ^12.3.2
-        version: 12.3.2(moddle@8.2.1)
+        specifier: ^13.0.0
+        version: 13.0.0(moddle@8.2.1)
       table-js:
         specifier: 'catalog:'
         version: 9.4.0(diagram-js@15.30.1)(inferno@5.6.3)
@@ -2328,6 +2328,9 @@ packages:
   bpmn-moddle@10.3.1:
     resolution: {integrity: sha512-xjJ8GzseRkjjM0MX/rODVB6iv+rhGLt8FCHJIovLAjJsDEAUjITfyiJZYczJ4pp3wmesbY3sQR7eRT+q5uroVA==}
 
+  bpmn-moddle@10.4.0:
+    resolution: {integrity: sha512-tzNDPw+jYhu2MzE0/vjgYim2OhXiA8S9Mg5zLnaxhphqFFefygwzpftPk8QQ5DgXz1uAIGepDrKb/EB9lAM0gg==}
+
   bpmnlint-utils@1.1.1:
     resolution: {integrity: sha512-Afdb77FmwNB3INyUfbzXW40yY+mc0qYU3SgDFeI4zTtduiVomOlfqoXiEaUIGI8Hyh7aVYpmf3O97P2w7x0DYQ==}
 
@@ -3001,6 +3004,12 @@ packages:
 
   moddle-xml@12.3.2:
     resolution: {integrity: sha512-fo6DSZdLr7Lr4ydgpHbEQEXu63QxxRPNmu5k2n3B/+oRTT9ybBLrcxo/hIK6Bo16ORVtw8FoZbwRCwZRr5l19g==}
+    engines: {node: '>= 18'}
+    peerDependencies:
+      moddle: '>= 6.2.0'
+
+  moddle-xml@13.0.0:
+    resolution: {integrity: sha512-gUXOyPiPYvq1XdYzuA/CgHVQDYHTCMjJvfmTBBRN36tEd0yp2GMVMDn1KxyqHGqYmB4EQeHZoSG6r+Pe6gOcvw==}
     engines: {node: '>= 18'}
     peerDependencies:
       moddle: '>= 6.2.0'
@@ -4624,7 +4633,7 @@ snapshots:
 
   bpmn-js@18.31.1:
     dependencies:
-      bpmn-moddle: 10.3.1
+      bpmn-moddle: 10.4.0
       diagram-js: 15.30.1
       diagram-js-direct-editing: 3.6.0(diagram-js@15.30.1)
       ids: 3.0.2
@@ -4640,6 +4649,12 @@ snapshots:
       min-dash: 5.1.0
       moddle: 8.2.1
       moddle-xml: 12.3.2(moddle@8.2.1)
+
+  bpmn-moddle@10.4.0:
+    dependencies:
+      min-dash: 5.1.0
+      moddle: 8.2.1
+      moddle-xml: 13.0.0(moddle@8.2.1)
 
   bpmnlint-utils@1.1.1: {}
 
@@ -5411,6 +5426,12 @@ snapshots:
   mitt@3.0.1: {}
 
   moddle-xml@12.3.2(moddle@8.2.1):
+    dependencies:
+      min-dash: 5.1.0
+      moddle: 8.2.1
+      saxen: 11.2.0
+
+  moddle-xml@13.0.0(moddle@8.2.1):
     dependencies:
       min-dash: 5.1.0
       moddle: 8.2.1
