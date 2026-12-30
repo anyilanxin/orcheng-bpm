@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 anyilanxin zxh (anyilanxin@aliyun.com)
+ * Copyright © 2026 Xuanhong Zhou (Anyilanxin, anyilanxin@aliyun.com)
  * SPDX-License-Identifier: MIT
  */
 

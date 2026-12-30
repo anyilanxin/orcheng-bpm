@@ -37,7 +37,7 @@ if (!css.includes('.djs-palette .entry') || !css.includes('justify-content: cent
 for (const rel of ['bpmn-js.es.js', 'bpmn-js.cjs']) {
   const js = readFileSync(new URL(`../packages/bpmn/bpmn-js/dist/${rel}`, import.meta.url), 'utf8');
   if (
-    !js.includes('Copyright (c) 2026 anyilanxin zxh') ||
+    !js.includes('Copyright © 2026 Xuanhong Zhou (Anyilanxin, anyilanxin@aliyun.com)') ||
     !js.includes('"Classpath" exception as provided') ||
     !js.includes('DO NOT ALTER OR REMOVE COPYRIGHT NOTICES')
   ) {
@@ -50,7 +50,7 @@ for (const rel of ['bpmn-js.es.js', 'bpmn-js.cjs']) {
   }
 }
 const dts = readFileSync(new URL('../packages/bpmn/bpmn-js/dist/types/index.d.ts', import.meta.url), 'utf8');
-if (!dts.includes('Copyright (c) 2026 anyilanxin zxh') || !dts.includes('"Classpath" exception as provided')) {
+if (!dts.includes('Copyright © 2026 Xuanhong Zhou (Anyilanxin, anyilanxin@aliyun.com)') || !dts.includes('"Classpath" exception as provided')) {
   console.error('dist/types/index.d.ts 缺版权头');
   process.exit(1);
 }
@@ -358,7 +358,7 @@ if (dm2.schema().fields.length !== 0 || dm2.addField('text') !== 'field-1') {
   process.exit(1);
 }
 const designerJs = readFileSync(new URL('../packages/form/form-js-designer/dist/form-js-designer.es.js', import.meta.url), 'utf8');
-if (!designerJs.includes('Copyright (c) 2026 anyilanxin zxh') || !designerJs.includes('"Classpath" exception as provided')) {
+if (!designerJs.includes('Copyright © 2026 Xuanhong Zhou (Anyilanxin, anyilanxin@aliyun.com)') || !designerJs.includes('"Classpath" exception as provided')) {
   console.error('form-js-designer 缺版权横幅');
   process.exit(1);
 }
@@ -366,7 +366,7 @@ console.log('form-js-designer smoke ok：模型命令（拖入/移动/删除/更
 
 for (const rel of ['form-js.es.js', 'form-js.cjs']) {
   const js = readFileSync(new URL(`../packages/form/form-js/dist/${rel}`, import.meta.url), 'utf8');
-  if (!js.includes('Copyright (c) 2026 anyilanxin zxh') || !js.includes('"Classpath" exception as provided')) {
+  if (!js.includes('Copyright © 2026 Xuanhong Zhou (Anyilanxin, anyilanxin@aliyun.com)') || !js.includes('"Classpath" exception as provided')) {
     console.error(`form-js ${rel} 缺版权横幅`);
     process.exit(1);
   }
@@ -530,7 +530,7 @@ if (!dmnCss.includes('.bpmn-preview-mode') && !dmnCss.includes('.dmn-preview-mod
 for (const rel of ['dmn-js.es.js', 'dmn-js.cjs']) {
   const js = readFileSync(new URL(`../packages/dmn/dmn-js/dist/${rel}`, import.meta.url), 'utf8');
   if (
-    !js.includes('Copyright (c) 2026 anyilanxin zxh') ||
+    !js.includes('Copyright © 2026 Xuanhong Zhou (Anyilanxin, anyilanxin@aliyun.com)') ||
     !js.includes('"Classpath" exception as provided') ||
     !js.includes('dmn-moddle')
   ) {
@@ -543,7 +543,7 @@ for (const rel of ['dmn-js.es.js', 'dmn-js.cjs']) {
   }
 }
 const dmnDts = readFileSync(new URL('../packages/dmn/dmn-js/dist/types/index.d.ts', import.meta.url), 'utf8');
-if (!dmnDts.includes('Copyright (c) 2026 anyilanxin zxh') || !dmnDts.includes('"Classpath" exception as provided')) {
+if (!dmnDts.includes('Copyright © 2026 Xuanhong Zhou (Anyilanxin, anyilanxin@aliyun.com)') || !dmnDts.includes('"Classpath" exception as provided')) {
   console.error('dmn-js dist/types/index.d.ts 缺版权头');
   process.exit(1);
 }
