@@ -9,7 +9,7 @@ packages:
 catalog:
   '@babel/core': ^7.29.13
   '@babel/plugin-transform-react-jsx': ^7.29.7
-  '@bpmn-io/cm-theme': ^0.2.2
+  '@bpmn-io/cm-theme': ^0.2.3
   '@bpmn-io/diagram-js-ui': ^0.2.4
   '@carbon/icons': ^11.92.0
   '@codemirror/autocomplete': ^6.20.4
