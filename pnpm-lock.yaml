@@ -106,8 +106,8 @@ catalogs:
       specifier: ^1.11.23
       version: 1.11.23
     diagram-js:
-      specifier: ^15.28.1
-      version: 15.28.1
+      specifier: ^15.30.1
+      version: 15.30.1
     diagram-js-direct-editing:
       specifier: ^3.6.0
       version: 3.6.0
@@ -266,8 +266,8 @@ importers:
         specifier: 'catalog:'
         version: 0.7.2(bpmn-js@18.31.1)
       diagram-js:
-        specifier: ^15.28.1
-        version: 15.28.1
+        specifier: ^15.30.1
+        version: 15.30.1
       diagram-js-grid:
         specifier: 'catalog:'
         version: 2.1.0
@@ -328,7 +328,7 @@ importers:
         version: link:../../packages/dmn/orcheng-dmn-moddle
       diagram-js:
         specifier: 'catalog:'
-        version: 15.28.1
+        version: 15.30.1
       diagram-js-grid:
         specifier: 'catalog:'
         version: 2.1.0
@@ -413,11 +413,11 @@ importers:
         specifier: ^10.3.1
         version: 10.3.1
       diagram-js:
-        specifier: ^15.28.1
-        version: 15.28.1
+        specifier: ^15.30.1
+        version: 15.30.1
       diagram-js-direct-editing:
         specifier: ^3.6.0
-        version: 3.6.0(diagram-js@15.28.1)
+        version: 3.6.0(diagram-js@15.30.1)
       didi:
         specifier: ^11.0.1
         version: 11.0.1
@@ -460,7 +460,7 @@ importers:
         version: link:../bpmn-js
       diagram-js:
         specifier: 'catalog:'
-        version: 15.28.1
+        version: 15.30.1
       ids:
         specifier: 'catalog:'
         version: 3.0.2
@@ -587,8 +587,8 @@ importers:
         specifier: workspace:*
         version: link:../bpmn-js
       diagram-js:
-        specifier: ^15.28.1
-        version: 15.28.1
+        specifier: ^15.30.1
+        version: 15.30.1
       rimraf:
         specifier: 'catalog:'
         version: 6.1.6
@@ -942,10 +942,10 @@ importers:
         version: link:../orcheng-dmn-moddle
       diagram-js:
         specifier: 'catalog:'
-        version: 15.28.1
+        version: 15.30.1
       diagram-js-direct-editing:
         specifier: 'catalog:'
-        version: 3.6.0(diagram-js@15.28.1)
+        version: 3.6.0(diagram-js@15.30.1)
       didi:
         specifier: ^11.0.1
         version: 11.0.1
@@ -981,7 +981,7 @@ importers:
         version: 12.3.2(moddle@8.2.1)
       table-js:
         specifier: 'catalog:'
-        version: 9.4.0(diagram-js@15.28.1)(inferno@5.6.3)
+        version: 9.4.0(diagram-js@15.30.1)(inferno@5.6.3)
       tiny-svg:
         specifier: 'catalog:'
         version: 4.1.4
@@ -1036,8 +1036,8 @@ importers:
         specifier: workspace:*
         version: link:../dmn-js
       diagram-js:
-        specifier: ^15.28.1
-        version: 15.28.1
+        specifier: ^15.30.1
+        version: 15.30.1
       rimraf:
         specifier: 'catalog:'
         version: 6.1.6
@@ -2464,8 +2464,15 @@ packages:
   diagram-js@15.28.1:
     resolution: {integrity: sha512-R90PKnpRL9prdiYxc9ndtqkxnn1dIZacWgq0cpz4ABse1AwhrXexD8sRUZkNdxj9Adz4k04DUee/J6l/uTVDfw==}
 
+  diagram-js@15.30.1:
+    resolution: {integrity: sha512-RPye9d6JYiNABqqRe4fFGVwy/tFIYrfRu/PeVrjx6dlkDj8gsGwuUS7y9KwLEg9hWp0zYXAA1Jz5KNX0dzCdzA==}
+
   didi@11.0.1:
     resolution: {integrity: sha512-eEBvv5SHBhoCyDX/kOR8UozNfqEkjEXjNCTsE2vWWoxoJ5QC8KXYRTE78mrpdpvXNtSEriLhbgQdD0OkHvLFWQ==}
+    engines: {node: '>= 20.12'}
+
+  didi@12.0.0:
+    resolution: {integrity: sha512-zn4AVarmnjgEHyBb3j5yc3KSMPkfkoj+D6nt8qisyvxG/NkmQuHsgQB54Wdc4tITUkJRqU1EvGuNe8RuHWIh6g==}
     engines: {node: '>= 20.12'}
 
   dmn-moddle@12.2.1:
@@ -4592,8 +4599,8 @@ snapshots:
   bpmn-js@18.31.1:
     dependencies:
       bpmn-moddle: 10.3.1
-      diagram-js: 15.28.1
-      diagram-js-direct-editing: 3.6.0(diagram-js@15.28.1)
+      diagram-js: 15.30.1
+      diagram-js-direct-editing: 3.6.0(diagram-js@15.30.1)
       ids: 3.0.2
       inherits-browser: 0.1.0
       min-dash: 5.1.0
@@ -4743,9 +4750,9 @@ snapshots:
 
   detect-libc@2.1.2: {}
 
-  diagram-js-direct-editing@3.6.0(diagram-js@15.28.1):
+  diagram-js-direct-editing@3.6.0(diagram-js@15.30.1):
     dependencies:
-      diagram-js: 15.28.1
+      diagram-js: 15.30.1
       min-dash: 5.1.0
       min-dom: 5.3.0
 
@@ -4775,7 +4782,23 @@ snapshots:
     transitivePeerDependencies:
       - preact-render-to-string
 
+  diagram-js@15.30.1:
+    dependencies:
+      '@bpmn-io/diagram-js-ui': 0.2.4
+      clsx: 2.1.1
+      didi: 12.0.0
+      inherits-browser: 0.1.0
+      min-dash: 5.1.0
+      min-dom: 5.3.0
+      object-refs: 0.4.0
+      path-intersection: 4.2.1
+      tiny-svg: 4.1.4
+    transitivePeerDependencies:
+      - preact-render-to-string
+
   didi@11.0.1: {}
+
+  didi@12.0.0: {}
 
   dmn-moddle@12.2.1:
     dependencies:
@@ -5711,9 +5734,9 @@ snapshots:
 
   tabbable@6.5.0: {}
 
-  table-js@9.4.0(diagram-js@15.28.1)(inferno@5.6.3):
+  table-js@9.4.0(diagram-js@15.30.1)(inferno@5.6.3):
     dependencies:
-      diagram-js: 15.28.1
+      diagram-js: 15.30.1
       didi: 11.0.1
       inferno: 5.6.3
       min-dash: 5.1.0

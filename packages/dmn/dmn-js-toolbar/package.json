@@ -28,7 +28,7 @@
   },
   "devDependencies": {
     "@orcheng/dmn-js": "workspace:*",
-    "diagram-js": "^15.28.1",
+    "diagram-js": "^15.30.1",
     "rimraf": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:"
