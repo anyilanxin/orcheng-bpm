@@ -4,6 +4,67 @@ English | [简体中文](CHANGELOG.zh-CN.md)
 
 All notable changes to this project are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/), and entries follow the repository's commit convention (`feat` / `fix` / `refactor` / `perf`).
 
+## [v2026.12.30] - 2026-12-30
+
+First official GitHub Release of the `orcheng-bpm` monorepo. Because all 33 `@orcheng/*` packages are independently versioned using the `YYYY.MM.N` scheme, only the **7 packages** with runtime, build-pipeline, or dependency changes are bumped and republished to npm in this release; the remaining **26 packages** keep their current npm versions.
+
+### Published Package Updates (7 bumped)
+
+| Package | Previous | New | Summary |
+|---|---|---|---|
+| `@orcheng/bpmn-js` | `2026.12.11` | **`2026.12.12`** | Fix compensation/event semantics (`isForCompensation`, directional `Association` arrows, `CompensationBehavior`, `LinkCatchBehavior`, replace-menu predicates); adapt `moddle-xml` `13.0.0` (`Writer.toXML().xml`); upgrade `bpmn-moddle` `10.4.0`, `diagram-js` `15.30.1`, `typescript` `6.0.3`, `vite` `8.4.6`; unify copyright notices |
+| `@orcheng/bpmn-js-properties-panel` | `2026.12.3` | **`2026.12.4`** | Fix `CompensationProps` (`WaitForCompletion` default `true`, filter `CallActivity` without compensation boundary, `flowElements` null guard), `TimerUtil` operator precedence, `InputOutputUtil`, `ExecutionListener`, `ErrorProps`/`EscalationProps` hints, `PanelHeaderProvider` multiple-event titles; remove Babel in favor of Vite 8 native Oxc Preact JSX |
+| `@orcheng/bpmn-js-element-templates` | `2026.12.3` | **`2026.12.4`** | Update `bindingTypes.js` to use `KUNNG_INPUT_TYPE` (`orcheng:input`); remove Babel in favor of Vite 8 native Oxc Preact JSX |
+| `@orcheng/element-templates-validator` | `2026.12.3` | **`2026.12.4`** | Strip CJS `module.exports` from `standaloneOrchengValidator.js` so it emits pure ESM without `module is not defined` browser errors |
+| `@orcheng/properties-panel` | `2026.12.3` | **`2026.12.4`** | Remove Babel (`@babel/*`, `vite-plugin-babel`, `babel-plugin-inline-react-svg`, `babel-plugin-module-resolver`) and migrate to Vite 8 native `transformWithOxc` Preact JSX + pure Vite SVG plugin; unify copyright & LICENSE |
+| `@orcheng/dmn-js` | `2026.12.4` | **`2026.12.5`** | Adapt `moddle-xml` `13.0.0` (`DmnWriter` reads `Writer.toXML().xml`, update `moddle-xml.d.ts`); unify copyright notices & NOTICE |
+| `@orcheng/dmn-js-properties-panel` | `2026.12.4` | **`2026.12.5`** | Remove Babel in favor of Vite 8 native Oxc Preact JSX |
+
+### Unchanged Package Version Matrix (26 unchanged)
+
+| Domain | Package | Version |
+|---|---|---|
+| BPMN | `@orcheng/bpmn-js-behaviors` | `2026.12.3` |
+| BPMN | `@orcheng/bpmn-js-toolbar` | `2026.12.3` |
+| BPMN | `@orcheng/bpmnlint-plugin-orcheng-compat` | `2026.12.3` |
+| BPMN | `@orcheng/element-templates-json-schema` | `2026.12.3` |
+| BPMN | `@orcheng/extract-process-variables` | `2026.12.3` |
+| BPMN | `@orcheng/linting` | `2026.12.3` |
+| BPMN | `@orcheng/orcheng-bpmn-moddle` | `2026.12.3` |
+| DMN | `@orcheng/dmn-js-toolbar` | `2026.12.4` |
+| DMN | `@orcheng/orcheng-dmn-moddle` | `2026.12.4` |
+| Form | `@orcheng/form-js` | `2026.12.3` |
+| Form | `@orcheng/form-js-designer` | `2026.12.3` |
+| Form | `@orcheng/form-js-react` | `2026.12.3` |
+| Form | `@orcheng/form-js-vue` | `2026.12.3` |
+| Template | `@orcheng/element-template-chooser` | `2026.12.4` |
+| Template | `@orcheng/element-template-designer` | `2026.12.8` |
+| Template | `@orcheng/element-template-editor` | `2026.12.7` |
+| Template | `@orcheng/element-template-icon-renderer` | `2026.12.3` |
+| Template | `@orcheng/element-template-preview` | `2026.12.8` |
+| Common | `@orcheng/bpm-i18n` | `2026.12.4` |
+| Common | `@orcheng/expression-analyzer` | `2026.12.3` |
+| Common | `@orcheng/expression-builtins` | `2026.12.3` |
+| Common | `@orcheng/expression-editor` | `2026.12.3` |
+| Common | `@orcheng/expression-lint` | `2026.12.3` |
+| Common | `@orcheng/kernel-shared` | `2026.12.3` |
+| Common | `@orcheng/lang-expression` | `2026.12.3` |
+| Common | `@orcheng/lezer-expression` | `2026.12.3` |
+
+### Repository-Wide Changes (since previous npm releases)
+
+- **Fixed**: Compensation, event semantics, and properties-panel P0–P2 defects in `@orcheng/bpmn-js` and `@orcheng/bpmn-js-properties-panel` (`362468c`).
+- **Changed**: Upgraded workspace toolchain & compatible dependencies (`#56`, `#57`): `moddle-xml` `13.0.0`, `bpmn-moddle` `10.4.0`, `dmn-moddle` `12.3.0`, `diagram-js` `15.30.1`, `preact` `11.3.0`, `element-plus` `2.14.10`, `@codemirror/view` `6.44.5`, `@lezer/common` `1.5.7`, `@lezer/lr` `1.4.14`, `@carbon/icons` `11.94.0`, `uuid` `13.0.2`, `vite` `8.4.6`, `typescript` `6.0.3`, `vue-tsc` `3.4.5`.
+- **Changed**: Removed the entire Babel devDependency chain across 4 packages (net `-202` transitive packages in `node_modules`) by migrating to Vite 8 native `transformWithOxc` Preact JSX and a pure Vite SVG plugin (`#57`).
+- **Changed**: Unified all repository copyright headers, banners, smoke assertions, and license files to `Copyright © 2026 Xuanhong Zhou (Anyilanxin, anyilanxin@aliyun.com)` (`d6b9290`, `1bbcd3a`).
+- **Added**: GitHub org CLA workflow (`cla.yml` with automatic `CLA Signed` / `CLA Required` labels), CodeQL, Dependency Review, and Dependabot weekly scanning (`0451b5f`, `5cb1396`, `58779cc`, `bc149cf`).
+- **Known Upstream Constraints**: TypeScript 7.x is blocked by `@volar/typescript` peer `<7`; `inferno` 10.x is blocked by `table-js@9.4.0` peer `^5.0.5`.
+
+### Previous Highlights Included in the Monorepo Baseline
+
+- **DMN 2026.12.4** (`97f2ccc`): Full audit refactor across `@orcheng/dmn-js`, `@orcheng/dmn-js-properties-panel`, `@orcheng/dmn-js-toolbar`, `@orcheng/orcheng-dmn-moddle`, and `@orcheng/bpm-i18n` — removed 615 KB `IconSet.ts` (`dmn-js.es.js` 1.55 MB → 972 KB), introduced `RequirementSpec` / `ExpressionRegistry`, aligned DMN XSD (`namespace`, default `name='DRD'`, `orcheng:inputVariable`, BKM `variable`, `COLLECT` aggregation), added `DirectEditingModule` + `TextAnnotation` auto-association.
+- **Element Template Packages** (`5c335bf`, `e535b14`, `31d1963`, `c1af71b`): Added `@orcheng/element-template-chooser` (`2026.12.4`), `@orcheng/element-template-icon-renderer` (`2026.12.3`), `@orcheng/element-template-editor` (`2026.12.7`), `@orcheng/element-template-preview` (`2026.12.8`), and `@orcheng/element-template-designer` (`2026.12.8`).
+
 ## [Unreleased]
 
 ### Fixed（@orcheng/bpmn-js 2026.12.6）

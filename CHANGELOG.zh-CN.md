@@ -4,6 +4,67 @@
 
 本文件记录项目的所有显著变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/)，条目与仓库提交约定一致（`feat` / `fix` / `refactor` / `perf`）。
 
+## [v2026.12.30] - 2026-12-30
+
+`orcheng-bpm` 单一仓库（monorepo）首个正式 GitHub Release。仓库内 33 个 `@orcheng/*` 包采用独立 `YYYY.MM.N` 版本号管理——本次仅对存在运行时代码、构建链路或依赖实质变更的 **7 个包**递增版本并发布至 npm，其余 **26 个包**维持现有 npm 版本不变。
+
+### 本次发布变更包（7 个）
+
+| 包名 | 原版本 | 新版本 | 更新与修复内容 |
+|---|---|---|---|
+| `@orcheng/bpmn-js` | `2026.12.11` | **`2026.12.12`** | 修复补偿与事件语义（修正 `bo.isForCompensation`、定向 `Association` 箭头渲染与退距、新增 `CompensationBehavior`、`LinkCatchBehavior` 仅清理顺序流并对称支持抛出事件、替换菜单语境谓词表 `REPLACE_CANDIDATE_RULES`）；适配 `moddle-xml@13.0.0`（`BpmnWriter` 改取 `toXML().xml`）；依赖升至 `bpmn-moddle@10.4.0` / `diagram-js@15.30.1` / `typescript@6.0.3` / `vite@8.4.6`；统一版权头与 NOTICE |
+| `@orcheng/bpmn-js-properties-panel` | `2026.12.3` | **`2026.12.4`** | 修复 `CompensationProps`（保留 `WaitForCompletion` 且未显式声明默认回显 `true`、过滤无补偿边界 `CallActivity`、`getFlowElements` 判空）、`TimerUtil` 括号优先级、`InputOutputUtil` 屏蔽项、`ExecutionListener` 限制、`ErrorProps`/`EscalationProps` 提示、`PanelHeaderProvider` 多重事件标题；移除 Babel，迁移至 Vite 8 原生 Oxc Preact JSX；统一版权头与 LICENSE |
+| `@orcheng/bpmn-js-element-templates` | `2026.12.3` | **`2026.12.4`** | 更新 `bindingTypes.js` 引用 `KUNNG_INPUT_TYPE`（`orcheng:input`）；移除 Babel，迁移至 Vite 8 原生 Oxc Preact JSX |
+| `@orcheng/element-templates-validator` | `2026.12.3` | **`2026.12.4`** | `standaloneOrchengValidator.js` 剥离 `module.exports` 改为纯 ESM 导出，修复浏览器端 `module is not defined` 报错 |
+| `@orcheng/properties-panel` | `2026.12.3` | **`2026.12.4`** | 彻底移除 Babel（`@babel/*`、`vite-plugin-babel`、`babel-plugin-inline-react-svg`、`babel-plugin-module-resolver`），迁移至 Vite 8 原生 `transformWithOxc` Preact JSX 与纯 Vite SVG 插件；统一版权头与 LICENSE |
+| `@orcheng/dmn-js` | `2026.12.4` | **`2026.12.5`** | 适配 `moddle-xml@13.0.0`（`DmnWriter` 改取 `toXML().xml`，同步更新 `moddle-xml.d.ts`）；统一版权头与 NOTICE |
+| `@orcheng/dmn-js-properties-panel` | `2026.12.4` | **`2026.12.5`** | 移除 Babel，迁移至 Vite 8 原生 Oxc Preact JSX |
+
+### 本次版本不变包矩阵（26 个）
+
+| 域 | 包名 | 当前版本 |
+|---|---|---|
+| BPMN | `@orcheng/bpmn-js-behaviors` | `2026.12.3` |
+| BPMN | `@orcheng/bpmn-js-toolbar` | `2026.12.3` |
+| BPMN | `@orcheng/bpmnlint-plugin-orcheng-compat` | `2026.12.3` |
+| BPMN | `@orcheng/element-templates-json-schema` | `2026.12.3` |
+| BPMN | `@orcheng/extract-process-variables` | `2026.12.3` |
+| BPMN | `@orcheng/linting` | `2026.12.3` |
+| BPMN | `@orcheng/orcheng-bpmn-moddle` | `2026.12.3` |
+| DMN | `@orcheng/dmn-js-toolbar` | `2026.12.4` |
+| DMN | `@orcheng/orcheng-dmn-moddle` | `2026.12.4` |
+| Form | `@orcheng/form-js` | `2026.12.3` |
+| Form | `@orcheng/form-js-designer` | `2026.12.3` |
+| Form | `@orcheng/form-js-react` | `2026.12.3` |
+| Form | `@orcheng/form-js-vue` | `2026.12.3` |
+| Template | `@orcheng/element-template-chooser` | `2026.12.4` |
+| Template | `@orcheng/element-template-designer` | `2026.12.8` |
+| Template | `@orcheng/element-template-editor` | `2026.12.7` |
+| Template | `@orcheng/element-template-icon-renderer` | `2026.12.3` |
+| Template | `@orcheng/element-template-preview` | `2026.12.8` |
+| Common | `@orcheng/bpm-i18n` | `2026.12.4` |
+| Common | `@orcheng/expression-analyzer` | `2026.12.3` |
+| Common | `@orcheng/expression-builtins` | `2026.12.3` |
+| Common | `@orcheng/expression-editor` | `2026.12.3` |
+| Common | `@orcheng/expression-lint` | `2026.12.3` |
+| Common | `@orcheng/kernel-shared` | `2026.12.3` |
+| Common | `@orcheng/lang-expression` | `2026.12.3` |
+| Common | `@orcheng/lezer-expression` | `2026.12.3` |
+
+### 仓库级变更（自各包上次 npm 发布以来）
+
+- **修复**：补偿、事件语义与属性面板 P0–P2 缺陷全量修复（`362468c`）。
+- **变更**：批量升级兼容依赖与工具链（`#56`、`#57`）：`moddle-xml@13.0.0`、`bpmn-moddle@10.4.0`、`dmn-moddle@12.3.0`、`diagram-js@15.30.1`、`preact@11.3.0`、`element-plus@2.14.10`、`@codemirror/view@6.44.5`、`@lezer/common@1.5.7`、`@lezer/lr@1.4.14`、`@carbon/icons@11.94.0`、`uuid@13.0.2`、`vite@8.4.6`、`typescript@6.0.3`、`vue-tsc@3.4.5`。
+- **变更**：4 个包彻底移除 Babel 依赖链，迁移至 Vite 8 原生 `transformWithOxc` Preact JSX + 纯 Vite SVG 插件，`node_modules` 净减 202 个子依赖包（`#57`）。
+- **变更**：统一全仓版权头、构建横幅、smoke 断言及各包 `LICENSE`/`NOTICE`/`CLASSPATH-EXCEPTION` 为 `Copyright © 2026 Xuanhong Zhou (Anyilanxin, anyilanxin@aliyun.com)`（`d6b9290`、`1bbcd3a`）。
+- **新增**：接入组织级 CLA 签署检查（自动贴 `CLA Signed`/`CLA Required` 标签）、CodeQL 安全扫描、Dependency Review 与 Dependabot 每周扫描（`0451b5f`、`5cb1396`、`58779cc`、`bc149cf`）。
+- **已知上游约束**：`typescript@7.x` 受 `@volar/typescript` peer `<7` 硬阻塞；`inferno@10.x` 受上游 `table-js@9.4.0` peer `^5.0.5` 硬锁定。
+
+### 基线已包含的重要里程碑
+
+- **DMN 2026.12.4**（`97f2ccc`）：`@orcheng/dmn-js`、`@orcheng/dmn-js-properties-panel`、`@orcheng/dmn-js-toolbar`、`@orcheng/orcheng-dmn-moddle`、`@orcheng/bpm-i18n` 全线审查重构——删除 615 KB `IconSet.ts`（产物 1.55 MB → 972 KB），新增 `RequirementSpec` / `ExpressionRegistry`，对齐 DMN XSD（`namespace`、默认 `name='DRD'`、`orcheng:inputVariable`、BKM `variable`、`COLLECT` `aggregation`），接入 `DirectEditingModule` 与 `TextAnnotation` 自动连 `Association`。
+- **元素模板包族**（`5c335bf`、`e535b14`、`31d1963`、`c1af71b`）：新增 `@orcheng/element-template-chooser`（`2026.12.4`）、`@orcheng/element-template-icon-renderer`（`2026.12.3`）、`@orcheng/element-template-editor`（`2026.12.7`）、`@orcheng/element-template-preview`（`2026.12.8`）、`@orcheng/element-template-designer`（`2026.12.8`）。
+
 ## [Unreleased]
 
 ### Changed
