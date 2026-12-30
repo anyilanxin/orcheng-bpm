@@ -32,7 +32,7 @@
     "@orcheng/orcheng-dmn-moddle": "workspace:*",
     "diagram-js": "catalog:",
     "diagram-js-direct-editing": "catalog:",
-    "didi": "^11.0.1",
+    "didi": "^12.0.0",
     "dmn-moddle": "catalog:",
     "htm": "^3.1.1",
     "ids": "catalog:",

@@ -285,8 +285,8 @@ importers:
         specifier: ^6.1.2
         version: 6.1.2(vite@8.3.6(esbuild@0.28.2))(vue@3.5.44(typescript@7.1.2))
       didi:
-        specifier: ^11.0.1
-        version: 11.0.1
+        specifier: ^12.0.0
+        version: 12.0.0
       typescript:
         specifier: ^7.1.2
         version: 7.1.2
@@ -419,8 +419,8 @@ importers:
         specifier: ^3.6.0
         version: 3.6.0(diagram-js@15.28.1)
       didi:
-        specifier: ^11.0.1
-        version: 11.0.1
+        specifier: ^12.0.0
+        version: 12.0.0
       htm:
         specifier: ^3.1.1
         version: 3.1.1
@@ -947,8 +947,8 @@ importers:
         specifier: 'catalog:'
         version: 3.6.0(diagram-js@15.28.1)
       didi:
-        specifier: ^11.0.1
-        version: 11.0.1
+        specifier: ^12.0.0
+        version: 12.0.0
       dmn-moddle:
         specifier: 'catalog:'
         version: 12.2.1
@@ -2482,6 +2482,9 @@ packages:
   bpmn-moddle@10.3.1:
     resolution: {integrity: sha512-xjJ8GzseRkjjM0MX/rODVB6iv+rhGLt8FCHJIovLAjJsDEAUjITfyiJZYczJ4pp3wmesbY3sQR7eRT+q5uroVA==}
 
+  bpmn-moddle@10.4.0:
+    resolution: {integrity: sha512-tzNDPw+jYhu2MzE0/vjgYim2OhXiA8S9Mg5zLnaxhphqFFefygwzpftPk8QQ5DgXz1uAIGepDrKb/EB9lAM0gg==}
+
   bpmnlint-utils@1.1.1:
     resolution: {integrity: sha512-Afdb77FmwNB3INyUfbzXW40yY+mc0qYU3SgDFeI4zTtduiVomOlfqoXiEaUIGI8Hyh7aVYpmf3O97P2w7x0DYQ==}
 
@@ -2627,8 +2630,15 @@ packages:
   diagram-js@15.28.1:
     resolution: {integrity: sha512-R90PKnpRL9prdiYxc9ndtqkxnn1dIZacWgq0cpz4ABse1AwhrXexD8sRUZkNdxj9Adz4k04DUee/J6l/uTVDfw==}
 
+  diagram-js@15.30.1:
+    resolution: {integrity: sha512-RPye9d6JYiNABqqRe4fFGVwy/tFIYrfRu/PeVrjx6dlkDj8gsGwuUS7y9KwLEg9hWp0zYXAA1Jz5KNX0dzCdzA==}
+
   didi@11.0.1:
     resolution: {integrity: sha512-eEBvv5SHBhoCyDX/kOR8UozNfqEkjEXjNCTsE2vWWoxoJ5QC8KXYRTE78mrpdpvXNtSEriLhbgQdD0OkHvLFWQ==}
+    engines: {node: '>= 20.12'}
+
+  didi@12.0.0:
+    resolution: {integrity: sha512-zn4AVarmnjgEHyBb3j5yc3KSMPkfkoj+D6nt8qisyvxG/NkmQuHsgQB54Wdc4tITUkJRqU1EvGuNe8RuHWIh6g==}
     engines: {node: '>= 20.12'}
 
   dmn-moddle@12.2.1:
@@ -3145,6 +3155,12 @@ packages:
 
   moddle-xml@12.3.2:
     resolution: {integrity: sha512-fo6DSZdLr7Lr4ydgpHbEQEXu63QxxRPNmu5k2n3B/+oRTT9ybBLrcxo/hIK6Bo16ORVtw8FoZbwRCwZRr5l19g==}
+    engines: {node: '>= 18'}
+    peerDependencies:
+      moddle: '>= 6.2.0'
+
+  moddle-xml@13.0.0:
+    resolution: {integrity: sha512-gUXOyPiPYvq1XdYzuA/CgHVQDYHTCMjJvfmTBBRN36tEd0yp2GMVMDn1KxyqHGqYmB4EQeHZoSG6r+Pe6gOcvw==}
     engines: {node: '>= 18'}
     peerDependencies:
       moddle: '>= 6.2.0'
@@ -4853,9 +4869,9 @@ snapshots:
 
   bpmn-js@18.31.1:
     dependencies:
-      bpmn-moddle: 10.3.1
-      diagram-js: 15.28.1
-      diagram-js-direct-editing: 3.6.0(diagram-js@15.28.1)
+      bpmn-moddle: 10.4.0
+      diagram-js: 15.30.1
+      diagram-js-direct-editing: 3.6.0(diagram-js@15.30.1)
       ids: 3.0.2
       inherits-browser: 0.1.0
       min-dash: 5.1.0
@@ -4869,6 +4885,12 @@ snapshots:
       min-dash: 5.1.0
       moddle: 8.2.1
       moddle-xml: 12.3.2(moddle@8.2.1)
+
+  bpmn-moddle@10.4.0:
+    dependencies:
+      min-dash: 5.1.0
+      moddle: 8.2.1
+      moddle-xml: 13.0.0(moddle@8.2.1)
 
   bpmnlint-utils@1.1.1: {}
 
@@ -5011,6 +5033,12 @@ snapshots:
       min-dash: 5.1.0
       min-dom: 5.3.0
 
+  diagram-js-direct-editing@3.6.0(diagram-js@15.30.1):
+    dependencies:
+      diagram-js: 15.30.1
+      min-dash: 5.1.0
+      min-dom: 5.3.0
+
   diagram-js-grid@2.1.0:
     dependencies:
       min-dash: 5.1.0
@@ -5037,7 +5065,23 @@ snapshots:
     transitivePeerDependencies:
       - preact-render-to-string
 
+  diagram-js@15.30.1:
+    dependencies:
+      '@bpmn-io/diagram-js-ui': 0.2.4
+      clsx: 2.1.1
+      didi: 12.0.0
+      inherits-browser: 0.1.0
+      min-dash: 5.1.0
+      min-dom: 5.3.0
+      object-refs: 0.4.0
+      path-intersection: 4.2.1
+      tiny-svg: 4.1.4
+    transitivePeerDependencies:
+      - preact-render-to-string
+
   didi@11.0.1: {}
+
+  didi@12.0.0: {}
 
   dmn-moddle@12.2.1:
     dependencies:
@@ -5622,6 +5666,12 @@ snapshots:
   mitt@3.0.1: {}
 
   moddle-xml@12.3.2(moddle@8.2.1):
+    dependencies:
+      min-dash: 5.1.0
+      moddle: 8.2.1
+      saxen: 11.2.0
+
+  moddle-xml@13.0.0(moddle@8.2.1):
     dependencies:
       min-dash: 5.1.0
       moddle: 8.2.1
