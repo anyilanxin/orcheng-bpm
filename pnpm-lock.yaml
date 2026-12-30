@@ -118,8 +118,8 @@ catalogs:
       specifier: ^5.6.0
       version: 5.6.0
     dmn-moddle:
-      specifier: 12.2.1
-      version: 12.2.1
+      specifier: 12.3.0
+      version: 12.3.0
     element-plus:
       specifier: ^2.14.7
       version: 2.14.7
@@ -951,7 +951,7 @@ importers:
         version: 11.0.1
       dmn-moddle:
         specifier: 'catalog:'
-        version: 12.2.1
+        version: 12.3.0
       htm:
         specifier: ^3.1.1
         version: 3.1.1
@@ -2487,8 +2487,8 @@ packages:
     resolution: {integrity: sha512-zn4AVarmnjgEHyBb3j5yc3KSMPkfkoj+D6nt8qisyvxG/NkmQuHsgQB54Wdc4tITUkJRqU1EvGuNe8RuHWIh6g==}
     engines: {node: '>= 20.12'}
 
-  dmn-moddle@12.2.1:
-    resolution: {integrity: sha512-X0UmMGmF3klrDv3NPHq045InNBAE5whmK2GAmXZJ7QszsIWR2p/EHYcD4XiJSUr2n8F8VghY79yDY/eBeiAhxA==}
+  dmn-moddle@12.3.0:
+    resolution: {integrity: sha512-QZYL3bOoMtCO6El/YwKTjDADLBxK0hJzFDYB3TGCgiT+h/RV7FBp3Owa8uk2ybrf6gId8IXtV6pC9elsE88q9Q==}
     engines: {node: '>= 20.12'}
 
   dom-iterator@1.0.2:
@@ -3001,6 +3001,12 @@ packages:
 
   moddle-xml@12.3.2:
     resolution: {integrity: sha512-fo6DSZdLr7Lr4ydgpHbEQEXu63QxxRPNmu5k2n3B/+oRTT9ybBLrcxo/hIK6Bo16ORVtw8FoZbwRCwZRr5l19g==}
+    engines: {node: '>= 18'}
+    peerDependencies:
+      moddle: '>= 6.2.0'
+
+  moddle-xml@13.0.0:
+    resolution: {integrity: sha512-gUXOyPiPYvq1XdYzuA/CgHVQDYHTCMjJvfmTBBRN36tEd0yp2GMVMDn1KxyqHGqYmB4EQeHZoSG6r+Pe6gOcvw==}
     engines: {node: '>= 18'}
     peerDependencies:
       moddle: '>= 6.2.0'
@@ -4828,11 +4834,11 @@ snapshots:
 
   didi@12.0.0: {}
 
-  dmn-moddle@12.2.1:
+  dmn-moddle@12.3.0:
     dependencies:
       min-dash: 5.1.0
       moddle: 8.2.1
-      moddle-xml: 12.3.2(moddle@8.2.1)
+      moddle-xml: 13.0.0(moddle@8.2.1)
 
   dom-iterator@1.0.2:
     dependencies:
@@ -5411,6 +5417,12 @@ snapshots:
   mitt@3.0.1: {}
 
   moddle-xml@12.3.2(moddle@8.2.1):
+    dependencies:
+      min-dash: 5.1.0
+      moddle: 8.2.1
+      saxen: 11.2.0
+
+  moddle-xml@13.0.0(moddle@8.2.1):
     dependencies:
       min-dash: 5.1.0
       moddle: 8.2.1
