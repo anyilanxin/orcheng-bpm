@@ -3,20 +3,11 @@ updates:
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
-      interval: "weekly"
-      day: "monday"
-    open-pull-requests-limit: 10
+      interval: "monthly"
+    open-pull-requests-limit: 5
     ignore:
-      # 暂不自动升级跨主版本破坏性依赖（需配合工具链与回归测试专项评估）
-      - dependency-name: "typescript"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "inferno"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "inferno-create-element"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "@babel/plugin-transform-react-jsx"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "didi"
+      # 仅自动接收补丁/小版本与安全更新，跨主版本由人工评估升级
+      - dependency-name: "*"
         update-types: ["version-update:semver-major"]
     labels:
       - "dependencies"
@@ -25,8 +16,7 @@ updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
-      day: "monday"
+      interval: "monthly"
     open-pull-requests-limit: 5
     labels:
       - "dependencies"
