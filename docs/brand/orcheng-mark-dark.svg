@@ -1,0 +1,16 @@
+<!--
+  Copyright © 2026 Xuanhong Zhou (Anyilanxin, anyilanxin@aliyun.com)
+  SPDX-License-Identifier: MIT
+-->
+<!-- Orcheng brand mark · dark：开放方弧 O（引擎边界）+ 事件圆（事件驱动）+ 并行三竖线（并行执行）；透明底，用于深色表面 -->
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
+  <g stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M150 19 C140 16 130 15 120 15 H80 C42 15 20 42 20 75 V125 C20 158 42 185 80 185 H120 C158 185 180 158 180 125 V45 C180 39 177 34 172 30" stroke="#3B82F6" stroke-width="11"/>
+    <circle cx="100" cy="100" r="40" stroke="#93B4E8" stroke-width="8"/>
+  </g>
+  <g fill="#3B82F6">
+    <rect x="76" y="84" width="12" height="32" rx="2"/>
+    <rect x="94" y="72" width="12" height="56" rx="2"/>
+    <rect x="118" y="84" width="12" height="32" rx="2"/>
+  </g>
+</svg>
