@@ -18,7 +18,7 @@
     "element-plus": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "vue": "^3.5.44"
+    "vue": "^3.5.48"
   },
   "devDependencies": {
     "@types/react": "catalog:",

@@ -30,7 +30,7 @@
     "diagram-js-grid": "catalog:",
     "diagram-js-minimap": "catalog:",
     "monaco-editor": "catalog:",
-    "vue": "^3.5.44"
+    "vue": "^3.5.48"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^6.1.2",
