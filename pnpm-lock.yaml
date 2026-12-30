@@ -124,8 +124,8 @@ catalogs:
       specifier: ^2.14.7
       version: 2.14.7
     focus-trap:
-      specifier: ^8.2.4
-      version: 8.2.4
+      specifier: ^8.2.6
+      version: 8.2.6
     fs-extra:
       specifier: ^11.4.1
       version: 11.4.1
@@ -899,7 +899,7 @@ importers:
         version: 2.5.1
       focus-trap:
         specifier: 'catalog:'
-        version: 8.2.4
+        version: 8.2.6
       min-dash:
         specifier: 'catalog:'
         version: 5.1.0
@@ -2580,8 +2580,8 @@ packages:
     resolution: {integrity: sha512-1yD6RmLI1XBfxugvORwlck6f75tYL+iR0jqwsOrOxMZyGYqUuDhJ0l4AXdO1iX/FTs9cBAMEk1gWSEx1kSbylg==}
     engines: {node: '>=6'}
 
-  focus-trap@8.2.4:
-    resolution: {integrity: sha512-oy6dj7WZYgMbbpoOA29K5W++473F1zEzdI1oJgPb6x7yWT36YaWedUe6i6YPWEt5quSh0pRMohVyHLWXUxtdxg==}
+  focus-trap@8.2.6:
+    resolution: {integrity: sha512-4V7uTf/7Ax3ynfbey6K3o8NOfIz+go9atKNtFU+KCP5NWhyvn2M/Qk4HY+9kOi8NWujpglRGe0y6G3r/L5M/Pw==}
 
   for-each@0.3.5:
     resolution: {integrity: sha512-dKx12eRCVIzqCxFGplyFKJMPvLEWgmNtUrpTiJIR5u97zEhRG8ySrtboPHZXx7daLxQVrl643cTzbab2tkQjxg==}
@@ -3301,8 +3301,8 @@ packages:
     engines: {node: '>=10.13.0'}
     hasBin: true
 
-  tabbable@6.5.0:
-    resolution: {integrity: sha512-wieBHXygIm7OyQOu5hQlkk62/WyCFYGlWg7L6/ZCUZwx0o398Zkn4pVmMyfYhfMG8kGrj/Krt8eIk6UKC6VzwA==}
+  tabbable@6.5.3:
+    resolution: {integrity: sha512-j4SIctxVKG30ZFqT+NETm1f6NS5fiE6WGCXvwvwnUTKB1GptoRzY1oHbBroG2B7aAalbCOVwXZouUXqgbwnEAQ==}
 
   table-js@9.4.0:
     resolution: {integrity: sha512-m7G/yfFnP2pniz+NMT9QnrYko8MUVBbWsFD+zHY808VBmVZqIHPR68VzCtvWXDF1oCLG4c96BM0nOA4ILzqK+w==}
@@ -4985,9 +4985,9 @@ snapshots:
     dependencies:
       locate-path: 3.0.0
 
-  focus-trap@8.2.4:
+  focus-trap@8.2.6:
     dependencies:
-      tabbable: 6.5.0
+      tabbable: 6.5.3
 
   for-each@0.3.5:
     dependencies:
@@ -5709,7 +5709,7 @@ snapshots:
       sax: 1.6.1
       stable: 0.1.8
 
-  tabbable@6.5.0: {}
+  tabbable@6.5.3: {}
 
   table-js@9.4.0(diagram-js@15.28.1)(inferno@5.6.3):
     dependencies:
