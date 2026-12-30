@@ -23,7 +23,7 @@ catalog:
   '@lezer/generator': ^1.8.1
   '@lezer/highlight': ^1.2.5
   '@lezer/lr': ^1.4.12
-  '@types/react': ^19.3.0
+  '@types/react': ^19.3.4
   '@types/react-dom': ^19.3.0
   '@types/sortablejs': ^1.15.9
   '@vitejs/plugin-vue': ^6.1.2
