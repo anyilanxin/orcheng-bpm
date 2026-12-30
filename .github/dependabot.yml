@@ -6,6 +6,18 @@ updates:
       interval: "weekly"
       day: "monday"
     open-pull-requests-limit: 10
+    ignore:
+      # 暂不自动升级跨主版本破坏性依赖（需配合工具链与回归测试专项评估）
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "inferno"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "inferno-create-element"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@babel/plugin-transform-react-jsx"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "didi"
+        update-types: ["version-update:semver-major"]
     labels:
       - "dependencies"
       - "javascript"
