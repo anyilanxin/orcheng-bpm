@@ -25,8 +25,8 @@ catalogs:
       specifier: ^6.20.4
       version: 6.20.4
     '@codemirror/commands':
-      specifier: ^6.11.1
-      version: 6.11.1
+      specifier: ^6.11.2
+      version: 6.11.2
     '@codemirror/lang-json':
       specifier: ^6.0.2
       version: 6.0.2
@@ -761,7 +761,7 @@ importers:
         version: 6.20.4
       '@codemirror/commands':
         specifier: 'catalog:'
-        version: 6.11.1
+        version: 6.11.2
       '@codemirror/language':
         specifier: 'catalog:'
         version: 6.13.1
@@ -875,7 +875,7 @@ importers:
         version: 6.20.4
       '@codemirror/commands':
         specifier: 'catalog:'
-        version: 6.11.1
+        version: 6.11.2
       '@codemirror/lang-json':
         specifier: 'catalog:'
         version: 6.0.2
@@ -1461,8 +1461,8 @@ packages:
   '@codemirror/autocomplete@6.20.4':
     resolution: {integrity: sha512-yF8RhOf2SXlg00+qtupzLhrglcas61boqaONiNcbPIebHCpJocpqTBA6dyrtUrQO47hqyTdeob/3XnYilT7TaQ==}
 
-  '@codemirror/commands@6.11.1':
-    resolution: {integrity: sha512-O/4hG3SC1YwcmQ0d2UVNDs+AsaNWd1iHVxbTeEBuqH+6bExAiPK3iS/BvpY6rZGURALv4ZD3sIgcCmRvw3ehBg==}
+  '@codemirror/commands@6.11.2':
+    resolution: {integrity: sha512-NbH6Q9lmcXvf9s5/mMJIwL2Hjl2NEdsN/dDlezGnaFOQgNZ59dT7ndKUf21/PIjJacD/Ti2Ifi4TsBkO6WHvsg==}
 
   '@codemirror/lang-json@6.0.2':
     resolution: {integrity: sha512-x2OtO+AvwEHrEwR0FyyPtfDUiloG3rnVTSZV1W8UteaLL8/MajQd8DpvUb2YVzC+/T18aSDv0H9mu+xw0EStoQ==}
@@ -3701,12 +3701,12 @@ snapshots:
       '@codemirror/view': 6.43.15
       '@lezer/common': 1.5.4
 
-  '@codemirror/commands@6.11.1':
+  '@codemirror/commands@6.11.2':
     dependencies:
       '@codemirror/language': 6.13.1
       '@codemirror/state': 6.7.6
       '@codemirror/view': 6.43.15
-      '@lezer/common': 1.5.4
+      '@lezer/common': 1.5.5
 
   '@codemirror/lang-json@6.0.2':
     dependencies:
@@ -3895,13 +3895,13 @@ snapshots:
 
   '@lezer/json@1.0.3':
     dependencies:
-      '@lezer/common': 1.5.4
+      '@lezer/common': 1.5.5
       '@lezer/highlight': 1.2.5
       '@lezer/lr': 1.4.11
 
   '@lezer/lr@1.4.11':
     dependencies:
-      '@lezer/common': 1.5.4
+      '@lezer/common': 1.5.5
 
   '@lezer/lr@1.4.12':
     dependencies:
@@ -3909,7 +3909,7 @@ snapshots:
 
   '@lezer/xml@1.0.6':
     dependencies:
-      '@lezer/common': 1.5.4
+      '@lezer/common': 1.5.5
       '@lezer/highlight': 1.2.5
       '@lezer/lr': 1.4.11
 
