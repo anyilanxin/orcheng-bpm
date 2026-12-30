@@ -1,11 +1,24 @@
 Source code in this repository is covered by (i) the MIT License or
 (ii) the GNU General Public License version 2 only with the Classpath
 Exception, in each case, as designated by this project. The default throughout
-the repository is the MIT License; the sole exception is the modeler core
-package @orcheng/bpmn-js (packages/bpmn/bpmn-js), licensed under
-GPL-2.0-only WITH CLASSPATH-EXCEPTION-2.0.
+the repository is the MIT License (22 packages and header-less files). The
+following 11 in-house packages are licensed under
+GPL-2.0-only WITH CLASSPATH-EXCEPTION-2.0:
+
+  - @orcheng/bpmn-js                  (packages/bpmn/bpmn-js)
+  - @orcheng/bpmn-js-toolbar          (packages/bpmn/bpmn-js-toolbar)
+  - @orcheng/dmn-js                   (packages/dmn/dmn-js)
+  - @orcheng/dmn-js-toolbar           (packages/dmn/dmn-js-toolbar)
+  - @orcheng/form-js                  (packages/form/form-js)
+  - @orcheng/form-js-vue              (packages/form/form-js-vue)
+  - @orcheng/form-js-react            (packages/form/form-js-react)
+  - @orcheng/form-js-designer         (packages/form/form-js-designer)
+  - @orcheng/element-template-editor  (packages/template/element-template-editor)
+  - @orcheng/kernel-shared            (packages/common/kernel-shared)
+  - @orcheng/bpm-i18n                 (packages/common/bpm-i18n)
 
 Full license texts are kept under licenses/. Modules with special licensing
-handling carry their own set: packages/bpmn/bpmn-js ships its own LICENSE,
-NOTICE and licenses/ directory, and every npm package carries its own LICENSE
-file that ships with its distribution.
+handling carry their own set: each of the 11 GPL-2.0-with-CE packages ships
+its own LICENSE and licenses/ directory (packages/bpmn/bpmn-js and
+packages/dmn/dmn-js also include NOTICE), and every npm package carries its
+own LICENSE file that ships with its distribution.
