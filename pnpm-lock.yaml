@@ -43,8 +43,8 @@ catalogs:
       specifier: 6.43.15
       version: 6.43.15
     '@lezer/common':
-      specifier: ^1.5.5
-      version: 1.5.5
+      specifier: ^1.5.7
+      version: 1.5.7
     '@lezer/generator':
       specifier: ^1.8.1
       version: 1.8.1
@@ -727,7 +727,7 @@ importers:
     dependencies:
       '@lezer/common':
         specifier: 'catalog:'
-        version: 1.5.5
+        version: 1.5.7
       '@orcheng/lezer-expression':
         specifier: workspace:*
         version: link:../lezer-expression
@@ -828,7 +828,7 @@ importers:
         version: 6.13.1
       '@lezer/common':
         specifier: 'catalog:'
-        version: 1.5.5
+        version: 1.5.7
       '@orcheng/lezer-expression':
         specifier: workspace:*
         version: link:../lezer-expression
@@ -844,7 +844,7 @@ importers:
     dependencies:
       '@lezer/common':
         specifier: 'catalog:'
-        version: 1.5.5
+        version: 1.5.7
       '@lezer/highlight':
         specifier: 'catalog:'
         version: 1.2.5
@@ -1696,6 +1696,9 @@ packages:
 
   '@lezer/common@1.5.5':
     resolution: {integrity: sha512-Pw7PVCndruF1pb3ebCxpSVpkMHSDjwRCLcTRw+RizUKco5QbWylwq2g4lnG/RYN7yTTQDXE9F77MwtkAyphrjg==}
+
+  '@lezer/common@1.5.7':
+    resolution: {integrity: sha512-3+3PN+M/3xSjrlQz8/wBPOl+JYGJ+G37ZszHfnhphFwj41qPUPxsz4WEic3ZyVpL23rX1qefaGqz0lA7jGUqwg==}
 
   '@lezer/generator@1.8.1':
     resolution: {integrity: sha512-7q7szXqT7EPTs6SODBl58Qoz/4OrhNvm5pW4lbu1ZDnG5e0nn7drLzeN9Nxkm8j/1iMs5QZ9j3i4SV+W4Z6SQA==}
@@ -3714,7 +3717,7 @@ snapshots:
       '@codemirror/language': 6.13.1
       '@codemirror/state': 6.7.6
       '@codemirror/view': 6.43.15
-      '@lezer/common': 1.5.4
+      '@lezer/common': 1.5.5
 
   '@codemirror/commands@6.11.2':
     dependencies:
@@ -3742,7 +3745,7 @@ snapshots:
       '@codemirror/state': 6.7.6
       '@codemirror/streamparser': 6.0.0
       '@codemirror/view': 6.43.15
-      '@lezer/common': 1.5.4
+      '@lezer/common': 1.5.5
       '@lezer/highlight': 1.2.5
       '@lezer/lr': 1.4.11
       style-mod: 4.1.4
@@ -3899,14 +3902,16 @@ snapshots:
 
   '@lezer/common@1.5.5': {}
 
+  '@lezer/common@1.5.7': {}
+
   '@lezer/generator@1.8.1':
     dependencies:
-      '@lezer/common': 1.5.5
+      '@lezer/common': 1.5.7
       '@lezer/lr': 1.4.12
 
   '@lezer/highlight@1.2.5':
     dependencies:
-      '@lezer/common': 1.5.4
+      '@lezer/common': 1.5.5
 
   '@lezer/json@1.0.3':
     dependencies:
@@ -3920,7 +3925,7 @@ snapshots:
 
   '@lezer/lr@1.4.12':
     dependencies:
-      '@lezer/common': 1.5.5
+      '@lezer/common': 1.5.7
 
   '@lezer/xml@1.0.6':
     dependencies:
