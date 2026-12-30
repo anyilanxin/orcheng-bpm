@@ -7,7 +7,7 @@ packages:
 # 注意：pnpm add 会整文件重写（字母序重排、剥除条目分组注释，2026-10-28
 # @codemirror 安装时已历一次——分组语义见 git 历史）；注释只在区块级维护。
 catalog:
-  '@babel/core': ^7.29.13
+  '@babel/core': ^8.1.9
   '@babel/plugin-transform-react-jsx': ^7.29.7
   '@bpmn-io/cm-theme': ^0.2.3
   '@bpmn-io/diagram-js-ui': ^0.2.4
