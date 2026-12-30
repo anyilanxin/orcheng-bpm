@@ -1,6 +1,6 @@
 "CLASSPATH" EXCEPTION TO THE GPL
 
-Certain source files distributed by anyilanxin zxh are
+Certain source files distributed by Xuanhong Zhou (Anyilanxin) are
 subject to the following clarification and special exception to the GPL, but
 only where the copyright holder has expressly included in the particular source file's header
 the words "The copyright holder designates this particular file as subject to
