@@ -36,7 +36,7 @@ catalog:
   bpmn-font: ^0.13.0
   bpmn-js-color-picker: ^0.7.2
   bpmn-moddle: ^10.3.1
-  bpmnlint: ^11.15.0
+  bpmnlint: ^12.2.0
   bpmnlint-utils: ^1.1.1
   classnames: ^2.5.1
   clsx: ^2.1.1
