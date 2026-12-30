@@ -962,8 +962,8 @@ importers:
         specifier: ^10.0.1
         version: 10.0.1
       inferno-create-element:
-        specifier: ^5.6.3
-        version: 5.6.3(inferno@10.0.1)
+        specifier: ^10.0.1
+        version: 10.0.1
       inherits-browser:
         specifier: ^0.1.0
         version: 0.1.0
@@ -2852,10 +2852,8 @@ packages:
     resolution: {integrity: sha512-t6YJP4mdC+GHF96Nbis/4FEANhP/8VWmYMvUuYpXvSdrhg5hpIVbq2XZlOA3UWTbtdwPCi0q7jEXOdHkAnqOnw==}
     engines: {node: '>= 20.12'}
 
-  inferno-create-element@5.6.3:
-    resolution: {integrity: sha512-blVfnaZt2T06QXXaMNlxkfJSzq1r7Esd/2/5rF8rJjeNxGBGhWz8fAbU2Vm7uzEYUo5SmKUmsee/IuKJEu65tw==}
-    peerDependencies:
-      inferno: ^5
+  inferno-create-element@10.0.1:
+    resolution: {integrity: sha512-rTs/cf/KLfRCSHS33bmv+4Xi6ZNa1zaGxuHvSOuco/vLJsr7SgMFxbI5kpa3cbSLvl2TCYuGiBtfx21kUHuJ4g==}
 
   inferno-vnode-flags@10.0.1:
     resolution: {integrity: sha512-Nm3BD6iWxbhfUKs0Qt6P2NGpTG6Sy6GztGuFz6AjQbT0cTg5ZZL1Y8Bg8FrEuHJi7KNgWFYW88MyIdEQ4d+qmg==}
@@ -5361,7 +5359,7 @@ snapshots:
 
   ids@3.0.2: {}
 
-  inferno-create-element@5.6.3(inferno@10.0.1):
+  inferno-create-element@10.0.1:
     dependencies:
       inferno: 10.0.1
 
